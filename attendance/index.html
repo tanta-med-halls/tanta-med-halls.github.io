@@ -175,7 +175,7 @@ const _IC={
 function ic(n,sz){sz=sz||22;return `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true">${_IC[n]||''}</svg>`}
 
 // ---- language: English (default) / Arabic ----
-const BUILD='20261203-1800';
+const BUILD='20261203-1810';
 const LG=()=>{try{return localStorage.lang==='ar'?'ar':'en'}catch(e){return 'en'}};
 const LOC=()=>LG()==='ar'?'ar-EG':'en-GB';
 const LVL={'الفرقة الأولى':'Level 1','الفرقة الثانية':'Level 2','الفرقة الثالثة':'Level 3','الفرقة الرابعة':'Level 4','الفرقة الخامسة':'Level 5','الفرقة السادسة':'Level 6'};
@@ -809,19 +809,20 @@ async function docArea(c){
     const yrs=[...new Set(rows.map(x=>x.level||1))].sort();
     const crs=[...new Set(rows.map(x=>x.course||'—'))].sort();
     const dps=[...new Set(rows.map(x=>x.department||'Unassigned'))].sort();
-    let FY='all',FC='all',FD='all';
+    let FY='all',FC='all',FD='all',FQ='';
     app.innerHTML=`<div class="card" style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b>${esc(c.name||'Doctor')}</b><div class="muted" style="font-size:.78em">Doctor · ${(c.years||[]).map(n=>'Year '+n).join(', ')||'no years set'}</div></div><button class="sec" id="dlo" style="width:auto;font-size:.8em;padding:6px 10px">Sign out</button></div>
-      <div class="card"><div class="muted" style="font-size:.78em;margin-bottom:6px">Show</div>
+      <div class="card"><input id="fq" placeholder="Search lecture or doctor name" style="margin-bottom:8px"><div class="muted" style="font-size:.78em;margin-bottom:6px">Show</div>
         <div class="seg" id="fy">${['all'].concat(yrs).map(y=>`<button data-fy="${y}" class="${y==='all'?'on':''}">${y==='all'?'All years':'Year '+y}</button>`).join('')}</div>
         <select id="fc" style="margin-top:8px"><option value="all">All courses</option>${crs.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
         <select id="fd"><option value="all">All departments</option>${dps.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
       </div><div id="dlist"></div>`;
-    const draw=()=>{const fl=rows.filter(x=>(FY==='all'||(x.level||1)===+FY)&&(FC==='all'||(x.course||'—')===FC)&&(FD==='all'||(x.department||'Unassigned')===FD));
+    const draw=()=>{const q=FQ.trim().toLowerCase();const fl=rows.filter(x=>(FY==='all'||(x.level||1)===+FY)&&(FC==='all'||(x.course||'—')===FC)&&(FD==='all'||(x.department||'Unassigned')===FD)&&(!q||((x.title||'')+' '+(x.course||'')+' '+(x.department||'')).toLowerCase().includes(q)));
       const byY={};fl.forEach(x=>{const k='Year '+(x.level||1);(byY[k]=byY[k]||[]).push(x)});
       $('#dlist').innerHTML=fl.length?Object.keys(byY).sort().map(y=>`<div class="card"><h4 style="margin:0 0 8px">${esc(y)}</h4><table>${byY[y].map(x=>`<tr><td style="text-align:left">${esc(x.title)}<br><span class="muted">${fmt(x.starts_at)} · ${esc(x.course||'')}${x.department?' · '+esc(x.department):''} · ${x.count} present · ${x.status==='open'?'Open':x.status==='closed'?'Closed':'Not started'}</span></td><td><button data-dq="${x.id}" style="width:auto;white-space:nowrap">${x.status==='open'?'QR screen':'Open QR'}</button></td></tr>`).join('')}</table></div>`).join(''):'<div class="card"><p class="muted">No lectures match this filter.</p></div>';
       document.querySelectorAll('[data-dq]').forEach(b=>b.onclick=()=>dqlive(b.dataset.dq).catch(fail))};
     $('#dlo').onclick=out;
     document.querySelectorAll('[data-fy]').forEach(b=>b.onclick=()=>{FY=b.dataset.fy;document.querySelectorAll('[data-fy]').forEach(x=>x.classList.remove('on'));b.classList.add('on');draw()});
+    $('#fq').oninput=()=>{FQ=$('#fq').value;draw()};
     $('#fc').onchange=()=>{FC=$('#fc').value;draw()};
     $('#fd').onchange=()=>{FD=$('#fd').value;draw()};
     draw();
