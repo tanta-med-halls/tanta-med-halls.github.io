@@ -438,7 +438,7 @@ async function staff(){
       const lines=r.rows.map(x=>{const p=x.per||{};return [`"${x.name.replace(/"/g,'""')}"`,x.email,(x.device||{}).id||''].concat(cs.map(c=>(p[c.id]||{a:0}).a),cs.map(c=>(p[c.id]||{h:0}).h)).join(',')});
       const t=head.join(',')+'\n'+lines.join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='attendance.csv';a.click()}};
   const G2=async()=>{
-    const [cfg,regs]=await Promise.all([rpc('admin_semester',{},T),rpc('admin_registrations',{},T)]);
+    const [cfg,regs,chs]=await Promise.all([rpc('admin_semester',{},T),rpc('admin_registrations',{},T),rpc('admin_course_hours',{},T)]);
     const ST={pending:'قيد المراجعة',approved:'معتمد',rejected:'مرفوض'};
     $('#tab').innerHTML=`
       <div class="card"><h4 style="margin:0 0 6px">إعدادات التسجيل</h4>
@@ -447,6 +447,10 @@ async function staff(){
         <label class="regrow"><input id="op" type="checkbox" ${cfg.is_open?'checked':''}><span style="flex:1">التسجيل مفتوح للطلاب</span></label>
         <button id="sv2">حفظ إعدادات التسجيل</button>
         <p class="muted" style="font-size:.75em;margin:8px 0 0">تُحسب الساعات من بيانات المقررات (3 ساعات لكل مقرر حاليًا).</p></div>
+      <div class="card"><h4 style="margin:0 0 8px">ساعات المقررات المعتمدة</h4>
+        ${(chs||[]).map(c=>`<div class="regrow"><span style="flex:1">${esc(c.name)}</span><input type="number" data-h="${c.id}" value="${c.hours}" style="width:74px;margin:0"></div>`).join('')}
+        <button id="svh">حفظ ساعات المقررات</button>
+        <p class="muted" style="font-size:.75em;margin:8px 0 0">تُستخدم هذه الساعات في حساب إجمالي ساعات التسجيل.</p></div>
       <div class="card"><h4 style="margin:0 0 8px">طلبات التسجيل (${regs.length})</h4>
         ${regs.length?regs.map(r=>`<div class="regrow" style="display:block">
           <div style="display:flex;gap:8px;align-items:center">
@@ -460,6 +464,7 @@ async function staff(){
       </div>`;
     $('#sv2').onclick=async()=>{await rpc('admin_set_semester',{p_min:+$('#mn').value,p_max:+$('#mx').value,p_open:$('#op').checked},T);G2()};
     document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{await rpc('admin_decide_registration',{p_id:b.dataset.ap,p_approve:true},T);G2()});
+    $('#svh').onclick=async()=>{await Promise.all([...document.querySelectorAll('[data-h]')].map(i=>rpc('admin_set_course_hours',{p_id:+i.dataset.h,p_hours:+i.value},T)));G2()};
     document.querySelectorAll('[data-rj]').forEach(b=>b.onclick=async()=>{const n=prompt('سبب الرفض (اختياري)')||'';await rpc('admin_decide_registration',{p_id:b.dataset.rj,p_approve:false,p_note:n},T);G2()});
   };
   S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():b.dataset.t==='g'?G2():R()});
