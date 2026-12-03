@@ -179,7 +179,7 @@ const _AK=Object.keys(TRAR).sort((a,b)=>b.length-a.length).map(k=>[new RegExp('(
 function toAr(v){
   if(!v||!/[A-Za-z]/.test(v))return v;
   let o=v;
-  o=o.replace(/\b(\d+)d\b/g,'$1 يوم').replace(/\b(\d+)h\b/g,'$1 ساعة').replace(/\b(\d+)m\b/g,'$1 دقيقة').replace(/\b(\d+)s\b/g,'$1 ثانية');
+  o=o.replace(/\b(\d+) h\b/g,'$1 ساعة').replace(/\b(\d+)d\b/g,'$1 يوم').replace(/\b(\d+)h\b/g,'$1 ساعة').replace(/\b(\d+)m\b/g,'$1 دقيقة').replace(/\b(\d+)s\b/g,'$1 ثانية');
   for(let i=0;i<_AK.length;i++){o=o.replace(_AK[i][0],_AK[i][1])}
   return o;
 }
@@ -406,7 +406,7 @@ ${milN?`<a href="${milU}" target="_blank" rel="noopener" style="display:block;ma
           ${!req?'<div class="muted" style="font-size:.82em">No registration request has been sent for this semester yet.</div>':''}
         </div>
         <div class="card"><h4 style="margin:0 0 8px">Available courses</h4>
-          ${r.courses.map(x=>`<label class="regrow"><input type="checkbox" data-id="${x.id}" ${sel.has(x.id)?'checked':''} ${(locked||!r.is_open)?'disabled':''}><span style="flex:1">${esc(x.name)}</span><b>${x.hours} hour</b></label>`).join('')}
+          ${r.courses.map(x=>`<label class="regrow"><input type="checkbox" data-id="${x.id}" ${sel.has(x.id)?'checked':''} ${(locked||!r.is_open)?'disabled':''}><span style="flex:1">${esc(x.name)}</span><b>${x.hours} h</b></label>`).join('')}
         </div>
         <div class="card"><div class="dwrow"><span>Total selected hours</span><b>${hrs}</b></div>${msg}
           <button id="sub" ${(locked||!r.is_open)?'disabled':''}>Submit registration request</button>
@@ -611,7 +611,7 @@ async function staff(){
             <div class="avatar" style="width:38px;height:38px;font-size:.85em">${r.photo?`<img src="${r.photo}" alt="">`:esc((r.name||'S').charAt(0))}</div>
             <div style="flex:1;min-width:0"><b>${esc(r.name||'')}</b><div class="muted" style="font-size:.7em;direction:ltr;text-align:right">${esc(r.email)}</div></div>
             <span class="pill ${r.status==='approved'?'':'warnp'}">${ST[r.status]||r.status}</span></div>
-          <div class="muted" style="font-size:.78em;margin-top:6px">${(r.courses||[]).map(c=>esc(c)).join(' · ')} — ${r.total_hours} hour</div>
+          <div class="muted" style="font-size:.78em;margin-top:6px">${(r.courses||[]).map(c=>esc(c)).join(' · ')} — ${r.total_hours} h</div>
           ${r.note?`<div class="muted" style="font-size:.75em">Note: ${esc(r.note)}</div>`:''}
           ${r.status==='pending'?`<div class="row" style="margin-top:6px"><button data-ap="${r.id}">Approve</button><button class="sec" data-rj="${r.id}">Reject</button></div>`:''}
         </div>`).join(''):'<p class="muted">No registration requests yet.</p>'}
