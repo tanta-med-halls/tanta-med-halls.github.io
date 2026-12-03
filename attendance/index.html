@@ -175,7 +175,7 @@ const _IC={
 function ic(n,sz){sz=sz||22;return `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true">${_IC[n]||''}</svg>`}
 
 // ---- language: English (default) / Arabic ----
-const BUILD='20261203-1720';
+const BUILD='20261203-1730';
 const LG=()=>{try{return localStorage.lang==='ar'?'ar':'en'}catch(e){return 'en'}};
 const LOC=()=>LG()==='ar'?'ar-EG':'en-GB';
 const LVL={'الفرقة الأولى':'Level 1','الفرقة الثانية':'Level 2','الفرقة الثالثة':'Level 3','الفرقة الرابعة':'Level 4','الفرقة الخامسة':'Level 5','الفرقة السادسة':'Level 6'};
@@ -740,9 +740,9 @@ async function staff(){
         <div class="muted" style="font-size:.75em;direction:ltr;text-align:right">${esc(d.email)}</div>
         <div class="muted" style="font-size:.78em;margin-top:4px">${esc(yrs(d.years))}</div>
         ${own?`<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">${d.activated?'':`<span class="muted" style="font-size:.75em">Code</span><b style="direction:ltr;letter-spacing:2px">${esc(d.code||'-')}</b>`}
-          <button class="sec" data-ed="${d.id}" style="font-size:.72em;padding:3px 7px">Edit</button>
-          <button class="sec" data-nc="${d.id}" style="font-size:.72em;padding:3px 7px">${d.activated?'Reset access':'New code'}</button>
-          <button class="red" data-dl="${d.id}" style="font-size:.72em;padding:3px 7px">Remove</button></div>`:''}
+          <button class="sec" data-ed="${d.id}" style="width:auto;font-size:.75em;padding:6px 10px">Edit</button>
+          <button class="sec" data-nc="${d.id}" style="width:auto;font-size:.75em;padding:6px 10px">${d.activated?'Reset access':'New code'}</button>
+          <button class="red" data-dl="${d.id}" style="width:auto;font-size:.75em;padding:6px 10px">Remove</button></div>`:''}
       </div>`).join(''):'<p class="muted">No doctors added yet.</p>'}</div>
     ${own?`<div class="card"><h4 style="margin:0 0 8px">${ed?'Edit doctor':'Add a doctor'}</h4>
       <input id="dn" placeholder="Doctor name" value="${ed?esc(ed.name):''}">
@@ -799,7 +799,7 @@ async function docArea(c){
   const list=async()=>{try{const rows=await rpc('doctor_sessions',P());
     const byY={};rows.forEach(x=>{const k='Year '+(x.level||1);(byY[k]=byY[k]||[]).push(x)});
     app.innerHTML=`<div class="card" style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b>${esc(c.name||'Doctor')}</b><div class="muted" style="font-size:.78em">Doctor · ${(c.years||[]).map(n=>'Year '+n).join(', ')||'no years set'}</div></div><button class="sec" id="dlo" style="width:auto;font-size:.8em;padding:6px 10px">Sign out</button></div>
-      ${rows.length?Object.keys(byY).sort().map(y=>`<div class="card"><h4 style="margin:0 0 8px">${esc(y)}</h4><table>${byY[y].map(x=>`<tr><td>${esc(x.title)}<br><span class="muted">${fmt(x.starts_at)} · ${esc(x.course||'')} · ${x.count} present · ${x.status==='open'?'Open':x.status==='closed'?'Closed':'Not started'}</span></td><td><button data-dq="${x.id}">${x.status==='open'?'QR screen':'Open QR'}</button></td></tr>`).join('')}</table></div>`).join(''):'<div class="card"><p class="muted">No lectures in your years yet.</p></div>'}`;
+      ${rows.length?Object.keys(byY).sort().map(y=>`<div class="card"><h4 style="margin:0 0 8px">${esc(y)}</h4><table>${byY[y].map(x=>`<tr><td style="text-align:left">${esc(x.title)}<br><span class="muted">${fmt(x.starts_at)} · ${esc(x.course||'')} · ${x.count} present · ${x.status==='open'?'Open':x.status==='closed'?'Closed':'Not started'}</span></td><td><button data-dq="${x.id}" style="width:auto;white-space:nowrap">${x.status==='open'?'QR screen':'Open QR'}</button></td></tr>`).join('')}</table></div>`).join(''):'<div class="card"><p class="muted">No lectures in your years yet.</p></div>'}`;
     $('#dlo').onclick=out;
     document.querySelectorAll('[data-dq]').forEach(b=>b.onclick=()=>dqlive(b.dataset.dq).catch(fail))}catch(e){fail(e)}};
   await list();
