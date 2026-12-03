@@ -324,6 +324,7 @@ async function openDrawer(d){
       <div class="dwrow"><span>الاسم</span><b>${esc(prof.name||'')}</b></div>
       <div class="dwrow"><span>الفرقة</span><b>${esc(prof.level||'')}</b></div>
       <div class="dwrow"><span>البريد الجامعي</span><b style="direction:ltr;font-size:.8em">${esc(prof.email)}</b></div>
+      ${prof.seat?`<div class="dwrow"><span>رقم الجلوس</span><b style="direction:ltr">${esc(prof.seat)}</b></div>`:''}
       <input id="ph" type="file" accept="image/*" style="display:none">
       <button class="dwlink" id="pick">تغيير الصورة الشخصية</button>
       ${prof.photo?'<button class="dwlink" id="rm">إزالة الصورة</button>':''}
