@@ -541,15 +541,15 @@ async function staff(){
     $('#go').onclick=async()=>{const r=await fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('#e').value.trim(),password:$('#p').value})});const j=await r.json();
       if(!j.access_token){$('#m').textContent='Incorrect sign-in details';return}adminTok=j.access_token;try{await rpc('admin_sessions',{},adminTok);staff()}catch(x){adminTok=null;$('#m').textContent='This account is not permitted to sign in'}};return}
   const T=adminTok;let list=await rpc('admin_sessions',{},T);let crs=await rpc('admin_courses',{},T);
-  let LV=Math.min(5,Math.max(1,+(localStorage.staffLevel||1)));
-  const crsL=()=>crs.filter(c=>+(c.level||1)===LV);
-  const listL=()=>list.filter(x=>+(x.level||1)===LV);
-  app.innerHTML=`<div class="card" style="padding:8px 10px"><div class="muted" style="font-size:.78em;margin-bottom:6px">Year</div><div class="seg" id="lvb">${[1,2,3,4,5].map(n=>`<button data-lv="${n}" class="${n===LV?'on':''}">Year ${n}</button>`).join('')}</div></div><div class="tabs"><button class="on" data-t="s">Lectures</button><button data-t="r">Report</button><button data-t="g">Registration</button><button data-t="n">Content</button><button class="sec" id="out">Logout</button></div><div id="tab"></div>`;
+  let LV=Math.min(5,Math.max(0,+(localStorage.staffLevel===undefined?1:localStorage.staffLevel)));
+  const crsL=()=>LV===0?crs:crs.filter(c=>+(c.level||1)===LV);
+  const listL=()=>LV===0?list:list.filter(x=>+(x.level||1)===LV);
+  app.innerHTML=`<div class="card" style="padding:8px 10px"><div class="muted" style="font-size:.78em;margin-bottom:6px">Year</div><div class="seg" id="lvb">${[0,1,2,3,4,5].map(n=>`<button data-lv="${n}" class="${n===LV?'on':''}">${n?'Year '+n:'All years'}</button>`).join('')}</div></div><div class="tabs"><button class="on" data-t="s">Lectures</button><button data-t="r">Report</button><button data-t="g">Registration</button><button data-t="n">Content</button><button data-t="pr">Profile</button><button data-t="se">Settings</button><button class="sec" id="out">Logout</button></div><div id="tab"></div>`;
   document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{LV=+b.dataset.lv;try{localStorage.staffLevel=LV}catch(e){}staff()});
   const nowLocal=()=>{const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
   const S=async()=>{list=await rpc('admin_sessions',{},T);
     $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">Courses by year</h4><p class="muted" style="font-size:.8em;margin:0 0 6px">Move a course to the year it is taught in.</p>${crs.map(c=>`<div class="dwrow"><span>${esc(c.name)}</span><select data-cl="${c.id}" style="width:auto;font-size:.8em;padding:4px">${[1,2,3,4,5].map(n=>`<option value="${n}" ${(+(c.level||1))===n?'selected':''}>Year ${n}</option>`).join('')}</select></div>`).join('')}</div><div class="card"><h4>New lecture</h4><select id="c">${crsL().map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')||'<option value="">No courses for this year yet</option>'}</select><input id="t" placeholder="Title (example: Genetics L.8 - ...)"><div class="row"><select id="k"><option value="lecture">Lecture</option><option value="lab">Lab</option><option value="media">Media</option><option value="sg">Small group</option></select><input id="pl" placeholder="Place"></div><div class="row"><input id="s" type="datetime-local" value="${nowLocal()}"><input id="n" type="datetime-local"></div><button id="add">Add</button></div>
-    <div class="card"><h4 style="margin:0 0 6px">Lectures — Year ${LV}</h4>${(()=>{const rows=listL();if(!rows.length)return '<p class="muted">No lectures for this year yet.</p>';const byC={};rows.forEach(x=>{const k=x.course||'—';byC[k]=byC[k]||{};const d=x.department||'Unassigned';byC[k][d]=byC[k][d]||[];byC[k][d].push(x)});const DP=['Anatomy','Physiology','Biochemistry','Histology','Pathology','Pharmacology','Microbiology','Community medicine','Biostatistics','Other'];return Object.keys(byC).map(cn=>`<div style="margin:12px 0 2px;font-weight:800">${esc(cn)}</div>`+Object.keys(byC[cn]).map(dn=>`<div class="muted" style="font-size:.8em;margin:8px 0 2px">${esc(dn)}</div><table>${byC[cn][dn].map(x=>`<tr><td>${esc(x.title)}<br><span class="muted">${fmt(x.starts_at)} - ${x.count} Present - ${x.status==='open'?'Open':x.status==='closed'?'Closed':'Not started'}</span></td><td><button data-o="${x.id}">${x.status==='open'?'QR screen':'Open'}</button></td><td><button class="sec" data-l="${x.id}" style="font-size:.72em;padding:3px 6px">${x.require_location?'Location ✓':'Location ✗'}</button></td><td><select data-dp="${x.id}" style="font-size:.72em;padding:3px;width:auto">${[''].concat(DP).map(o=>`<option value="${o}" ${((x.department||'')===o)?'selected':''}>${o||'Department…'}</option>`).join('')}</select></td></tr>`).join('')}</table>`).join(''))}).join('')})()}</div>`;
+    <div class="card"><h4 style="margin:0 0 6px">Lectures — ${LV?('Year '+LV):'All years'}</h4>${(()=>{const rows=listL();if(!rows.length)return '<p class="muted">No lectures for this year yet.</p>';const byY={};rows.forEach(x=>{const y=(LV===0?('Year '+(x.level||1)):'');const k=x.course||'—';byY[y]=byY[y]||{};byY[y][k]=byY[y][k]||{};const d=x.department||'Unassigned';byY[y][k][d]=byY[y][k][d]||[];byY[y][k][d].push(x)});const DP=['Anatomy','Physiology','Biochemistry','Histology','Pathology','Pharmacology','Microbiology','Community medicine','Biostatistics','Other'];return Object.keys(byY).map(yn=>(yn?`<div style="margin:16px 0 4px;padding:6px 8px;border-radius:8px;background:var(--chip);font-weight:800">${esc(yn)}</div>`:'')+Object.keys(byY[yn]).map(cn=>`<div style="margin:12px 0 2px;font-weight:800">${esc(cn)}</div>`+Object.keys(byY[yn][cn]).map(dn=>`<div class="muted" style="font-size:.8em;margin:8px 0 2px">${esc(dn)}</div><table>${byY[yn][cn][dn].map(x=>`<tr><td>${esc(x.title)}<br><span class="muted">${fmt(x.starts_at)} - ${x.count} Present - ${x.status==='open'?'Open':x.status==='closed'?'Closed':'Not started'}</span></td><td><button data-o="${x.id}">${x.status==='open'?'QR screen':'Open'}</button></td><td><button class="sec" data-l="${x.id}" style="font-size:.72em;padding:3px 6px">${x.require_location?'Location ✓':'Location ✗'}</button></td><td><select data-dp="${x.id}" style="font-size:.72em;padding:3px;width:auto">${[''].concat(DP).map(o=>`<option value="${o}" ${((x.department||'')===o)?'selected':''}>${o||'Department…'}</option>`).join('')}</select></td></tr>`).join('')}</table>`).join(''))).join('')})()}</div>`;
     document.querySelectorAll('[data-cl]').forEach(sel=>sel.onchange=async()=>{await rpc('admin_set_course_level',{p_id:+sel.dataset.cl,p_level:+sel.value},T);crs=await rpc('admin_courses',{},T);staff()});
     $('#add').onclick=async()=>{const st=$('#s').value;if(!$('#t').value||!st)return;await rpc('admin_create_session2',{p_course:+$('#c').value,p_title:$('#t').value,p_kind:$('#k').value,p_start:new Date(st).toISOString(),p_end:$('#n').value?new Date($('#n').value).toISOString():null,p_place:$('#pl').value||null},T);S()};
     document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>live(b.dataset.o));
@@ -574,7 +574,36 @@ async function staff(){
     $('#att').onclick=async()=>{stop=true;const a=await rpc('admin_attendees',{p_id:id},T);
       $('#tab').innerHTML=`<div class="card"><button id="bk2" class="sec">Back</button><table>${a.map(x=>`<tr><td>${esc(x.name)}</td><td><input type="checkbox" data-e="${esc(x.email)}" ${x.present?'checked':''} style="width:auto"></td></tr>`).join('')}</table></div>`;
       document.querySelectorAll('[data-e]').forEach(c=>c.onchange=()=>rpc('admin_mark',{p_id:id,p_email:c.dataset.e,p_present:c.checked},T));$('#bk2').onclick=()=>live(id)}};
-  const R=async()=>{const r=await rpc('admin_report',{},T);const cs=(r.courses||[]).filter(c=>+(c.level||1)===LV);
+
+  const ME=async()=>{
+    let email='',created='';
+    try{const r=await fetch(SB_URL+'/auth/v1/user',{headers:{apikey:SB_KEY,Authorization:'Bearer '+T}});const j=await r.json();email=j.email||'';created=j.created_at||''}catch(e){}
+    const th=document.documentElement.dataset.theme==='dark'?'Dark':'Light';
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 10px">My profile</h4>
+      <div class="dwrow"><span>Account</span><b style="direction:ltr;font-size:.82em">${esc(email)}</b></div>
+      <div class="dwrow"><span>Role</span><b>Administrator</b></div>
+      <div class="dwrow"><span>Scope</span><b>All years</b></div>
+      <div class="dwrow"><span>Default year</span><b>${LV?('Year '+LV):'All years'}</b></div>
+      <p class="muted" style="font-size:.78em;margin:10px 0 0">This account manages the whole portal: lectures, attendance reports, student registration and portal content.</p></div>
+      <div class="card"><h4 style="margin:0 0 8px">Student portal</h4>
+      <p class="muted" style="font-size:.82em;margin:0 0 8px">Open the student portal to check exactly what students see.</p>
+      <a href="https://tanta-med-halls.github.io/attendance/" target="_blank" rel="noopener"><button>Open student portal</button></a></div>`};
+  const SET=async()=>{
+    const fs=localStorage.fontScale||'1', lg=LG(), th=document.documentElement.dataset.theme==='dark'?'dark':'light';
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 10px">Appearance</h4>
+      <div class="seg"><button data-sth="light" class="${th!=='dark'?'on':''}">Light</button><button data-sth="dark" class="${th==='dark'?'on':''}">Dark</button></div>
+      <div class="dwrow" style="margin-top:10px"><span>Font size</span></div>
+      <div class="seg"><button data-sfs="0.9" class="${fs==='0.9'?'on':''}">Small</button><button data-sfs="1" class="${fs==='1'?'on':''}">Default</button><button data-sfs="1.12" class="${fs==='1.12'?'on':''}">Large</button></div></div>
+      <div class="card"><h4 style="margin:0 0 10px">Language</h4>
+      <div class="seg"><button data-slg="en" class="${lg==='en'?'on':''}">English</button><button data-slg="ar" class="${lg==='ar'?'on':''}">العربية</button></div></div>
+      <div class="card"><h4 style="margin:0 0 10px">Default year after sign-in</h4>
+      <div class="seg">${[0,1,2,3,4,5].map(n=>`<button data-sdl="${n}" class="${LV===n?'on':''}">${n?'Year '+n:'All'}</button>`).join('')}</div>
+      <p class="muted" style="font-size:.78em;margin:10px 0 0">Applies to this browser only.</p></div>`;
+    document.querySelectorAll('[data-sth]').forEach(b=>b.onclick=()=>{setTheme(b.dataset.sth);SET()});
+    document.querySelectorAll('[data-sfs]').forEach(b=>b.onclick=()=>{localStorage.fontScale=b.dataset.sfs;applyFont();SET()});
+    document.querySelectorAll('[data-slg]').forEach(b=>b.onclick=()=>{try{localStorage.lang=b.dataset.slg}catch(e){}location.reload()});
+    document.querySelectorAll('[data-sdl]').forEach(b=>b.onclick=()=>{LV=+b.dataset.sdl;try{localStorage.staffLevel=LV}catch(e){}SET()})};
+  const R=async()=>{const r=await rpc('admin_report',{},T);const cs=(r.courses||[]).filter(c=>LV===0||+(c.level||1)===LV);
     let fl={};try{fl=(await rpc('admin_flags',{},T))||{}}catch(e){}
     const cell=(x,c)=>{const p=(x.per&&x.per[c.id])||{h:0,a:0};if(!p.h)return '<td class="muted">-</td>';
       const pc=Math.round((p.h-p.a)*1000/p.h)/10;const col=pc>=r.limit?'var(--r)':pc>=r.warn?'var(--o)':'inherit';
@@ -649,7 +678,7 @@ async function staff(){
     document.querySelectorAll('[data-nd]').forEach(b=>b.onclick=async()=>{await rpc('admin_del_news',{p_id:b.dataset.nd},T);N2()});
     $('#msave').onclick=async()=>{await rpc('admin_set_app',{p_military_url:$('#mu').value.trim(),p_military_notice:$('#mn2').value.trim()},T);N2()};
   };
-  S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():b.dataset.t==='g'?G2():b.dataset.t==='n'?N2():R()});
+  S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():b.dataset.t==='g'?G2():b.dataset.t==='n'?N2():b.dataset.t==='pr'?ME():b.dataset.t==='se'?SET():R()});
   $('#out').onclick=()=>{adminTok=null;staff()}}
 function route(){const h=location.hash;if(h.startsWith('#/scan'))scan(h.split('?')[1]||'');else if(h.startsWith('#/staff'))staff();else student()}
 addEventListener('hashchange',route);route();
