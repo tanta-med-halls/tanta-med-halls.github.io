@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بوابة الطالب - تجريبي</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+:root{--g:#0f6b5c;--bg:#f3f6f5;--r:#c0392b;--o:#d98a00}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:#1c2b27}
+header{background:var(--g);color:#fff;padding:14px 16px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+header small{font-weight:400;opacity:.85}
+main{max-width:720px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #bcc9c5;width:100%;margin:4px 0}
+button{background:var(--g);color:#fff;border:0;cursor:pointer;font-weight:600}button.sec{background:#e3ebe8;color:#1c2b27}button.red{background:var(--r)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{background:#e3ebe8;color:#1c2b27}.tabs button.on{background:var(--g);color:#fff}
+.bar{height:12px;background:#e3ebe8;border-radius:6px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--g)}
+.warn{background:#fff4dc;border:1px solid var(--o);color:#7a4d00;padding:10px;border-radius:8px;margin-top:8px}
+.bad{background:#fde8e6;border:1px solid var(--r);color:#8a1f14;padding:10px;border-radius:8px;margin-top:8px}
+.ok{background:#e4f5ef;border:1px solid var(--g);color:#0b4d42;padding:10px;border-radius:8px;margin-top:8px}
+.muted{color:#5b6b66;font-size:.9em}.err{color:var(--r)}
+table{width:100%;border-collapse:collapse;font-size:.92em}td,th{padding:6px;border-bottom:1px solid #e3ebe8;text-align:right}
+#qr{text-align:center}#qr svg,#qr img{width:min(80vw,340px);height:auto}
+.big{font-size:2em;font-weight:800;text-align:center}
+</style></head><body>
+<header><span>بوابة الطالب <small>نسخة تجريبية - Human Body</small></span><span id="who" class="muted" style="color:#fff"></span></header>
+<main id="app"></main>
+<script>
+const SB_URL="https://ocncsotmcvxxetsduihh.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9jbmNzb3RtY3Z4eGV0c2R1aWhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTYyNTEsImV4cCI6MjExMTgzMjI1MX0.FJb97Pg7ljWYjyKpulGYZFM5VgsepJdAsn0qFrSyqOo";
+const $=s=>document.querySelector(s);const app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let adminTok=null;
+async function rpc(fn,args={},tok){
+  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+(tok||SB_KEY),'Content-Type':'application/json'},body:JSON.stringify(args)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=(j.message||'error');throw new Error(m)}
+  return j}
+const ERR={not_found:'الإيميل غير موجود في كشف الطلبة',bad_pin:'الرقم السري غير صحيح',locked:'تم قفل الحساب 10 دقائق بسبب محاولات خاطئة',short_pin:'الرقم السري لازم 4 أرقام/حروف على الأقل',closed:'الحضور غير مفتوح لهذه المحاضرة',expired:'الكود انتهى، امسح الـQR الحالي من الشاشة',device_used:'هذا الموبايل سجّل حضور طالب آخر في نفس المحاضرة',no_session:'المحاضرة غير موجودة'};
+const em=m=>ERR[m]||m;
+const fmt=(t)=>new Date(t).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const dev=()=>{let d=localStorage.dev;if(!d){d=crypto.randomUUID();localStorage.dev=d}return d};
+function cred(){try{return JSON.parse(localStorage.cred||'null')}catch(e){return null}}
+
+/* ---------- student ---------- */
+function loginView(msg,after){
+  app.innerHTML=`<div class="card"><h3>دخول الطالب</h3><p class="muted">اكتب إيميل الجامعة (UG_xxxxxxxx@med.tanta.edu.eg). أول مرة: اختر رقم سري (4 على الأقل) وهيتحفظ لدخولك بعد كده.</p>
+  <input id="e" type="email" placeholder="الإيميل الجامعي" autocomplete="username"><input id="p" type="password" placeholder="الرقم السري" autocomplete="current-password">
+  <button id="go">دخول</button><div class="err" id="m">${esc(msg||'')}</div></div>`;
+  $('#go').onclick=async()=>{const e=$('#e').value.trim().toLowerCase(),p=$('#p').value;
+    try{const r=await rpc('student_login',{p_email:e,p_pin:p});
+      if(r.error){$('#m').textContent=em(r.error);return}
+      localStorage.cred=JSON.stringify({e,p});after()}catch(x){$('#m').textContent=em(x.message)}}}
+async function student(){
+  const c=cred();if(!c)return loginView('',student);
+  $('#who').textContent='';
+  let d,ss;try{[d,ss]=await Promise.all([rpc('student_dashboard',{p_email:c.e,p_pin:c.p}),rpc('student_sessions',{p_email:c.e,p_pin:c.p})])}catch(x){localStorage.removeItem('cred');return loginView(em(x.message),student)}
+  $('#who').textContent=d.name;
+  let h=`<div class="tabs"><button class="on" data-t="a">حضوري</button><button data-t="s">جدولي</button><button class="sec" id="out">خروج</button></div><div id="tab"></div>`;
+  app.innerHTML=h;
+  const A=()=>{ $('#tab').innerHTML=d.courses.map(co=>{
+    const pct=co.held?Math.round(co.absent*1000/co.held)/10:0, lim=co.limit_pct,w=co.warn_pct;
+    const allowed=Math.floor(co.planned*lim/100), left=allowed-co.absent;
+    let st=pct>=lim?`<div class="bad">وصلت لحد الحرمان (${lim}%). كلّم شؤون الطلبة.</div>`:pct>=w?`<div class="warn">تنبيه: غيابك ${pct}% وقرّبت من حد الحرمان (${lim}%). باقي لك ${Math.max(left,0)} غياب تقريباً.</div>`:`<div class="ok">وضعك آمن. باقي لك حوالي ${Math.max(left,0)} غياب قبل الحد.</div>`;
+    return `<div class="card"><h3>${esc(co.name)}</h3><div>حضرت <b>${co.attended}</b> من <b>${co.held}</b> محاضرة/سيشن اتعقدت</div><div>غياب: <b>${co.absent}</b> (${pct}%) - الحد ${lim}%</div><div class="bar"><i style="width:${Math.min(100,pct/lim*100)}%;background:${pct>=lim?'var(--r)':pct>=w?'var(--o)':'var(--g)'}"></i></div>${st}<p class="muted">النسبة محسوبة على السيشنات اللي اتفتح فيها الحضور فقط. الحد وحدّ التنبيه افتراضيين للتجربة وهيتأكدوا من اللائحة.</p></div>`}).join('')+
+    `<div class="card"><h4>آخر السيشنات</h4><table>${ss.filter(s=>s.status!=='scheduled').slice(-8).reverse().map(s=>`<tr><td>${esc(s.title)}</td><td>${fmt(s.starts_at)}</td><td>${s.present?'✅ حاضر':'❌ غائب'}</td></tr>`).join('')||'<tr><td class="muted">لسه مفيش سيشنات اتسجلت</td></tr>'}</table></div>`};
+  const S=()=>{const up=ss.filter(s=>s.status!=='closed'&&new Date(s.ends_at||s.starts_at)>new Date(Date.now()-864e5));
+    $('#tab').innerHTML=`<div class="card"><h4>الجدول</h4><table>${ss.map(s=>`<tr><td>${esc(s.title)}<br><span class="muted">${esc(s.place||'')}</span></td><td>${fmt(s.starts_at)}</td></tr>`).join('')||'<tr><td class="muted">لسه مفيش جدول مضاف</td></tr>'}</table>
+    <button id="ics">إضافة الجدول لتقويم الموبايل (.ics)</button></div>`;
+    $('#ics').onclick=()=>{const z=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+      const ev=ss.map(s=>`BEGIN:VEVENT\r\nUID:${s.id}@portal\r\nDTSTAMP:${z(Date.now())}\r\nDTSTART:${z(s.starts_at)}\r\nDTEND:${z(s.ends_at||new Date(new Date(s.starts_at).getTime()+36e5))}\r\nSUMMARY:${s.course} - ${s.title}\r\nLOCATION:${s.place||''}\r\nEND:VEVENT`).join('\r\n');
+      const b=new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//portal//AR\r\n'+ev+'\r\nEND:VCALENDAR'],{type:'text/calendar'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='schedule.ics';a.click()}};
+  A();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='a'?A():S()});
+  $('#out').onclick=()=>{localStorage.removeItem('cred');location.hash='';student()}}
+async function scan(q){
+  const p=new URLSearchParams(q),sid=p.get('s'),code=p.get('c');
+  const c=cred();
+  const run=async()=>{const c2=cred();app.innerHTML='<div class="card">جاري تسجيل الحضور...</div>';
+    try{const r=await rpc('mark_attendance',{p_email:c2.e,p_pin:c2.p,p_session:sid,p_code:code,p_device:dev()});
+      app.innerHTML=r.ok?`<div class="card"><div class="ok big">✅ تم تسجيل حضورك</div><p>${esc(r.title||'')}${r.already?' (كنت مسجّل قبل كده)':''}</p><button id="d">لوحة حضوري</button></div>`:`<div class="card"><div class="bad">${esc(em(r.error))}</div></div>`;
+      if(r.ok)$('#d').onclick=()=>{location.hash='';student()}}catch(x){localStorage.removeItem('cred');loginView(em(x.message),run)}};
+  if(!c)loginView('سجّل دخولك الأول عشان نسجل حضورك',run);else run()}
+
+/* ---------- staff ---------- */
+async function staff(){
+  if(!adminTok){app.innerHTML=`<div class="card"><h3>دخول الدكتور / الإدارة</h3><input id="e" type="email" placeholder="الإيميل"><input id="p" type="password" placeholder="الباسورد"><button id="go">دخول</button><div class="err" id="m"></div></div>`;
+    $('#go').onclick=async()=>{const r=await fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('#e').value.trim(),password:$('#p').value})});const j=await r.json();
+      if(!j.access_token){$('#m').textContent='بيانات الدخول غلط';return}adminTok=j.access_token;try{await rpc('admin_sessions',{},adminTok);staff()}catch(x){adminTok=null;$('#m').textContent='الحساب ده مش مصرّح له'}};return}
+  const T=adminTok;let list=await rpc('admin_sessions',{},T);
+  app.innerHTML=`<div class="tabs"><button class="on" data-t="s">السيشنات</button><button data-t="r">التقرير</button><button class="sec" id="out">خروج</button></div><div id="tab"></div>`;
+  const nowLocal=()=>{const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
+  const S=async()=>{list=await rpc('admin_sessions',{},T);
+    $('#tab').innerHTML=`<div class="card"><h4>سيشن جديدة</h4><input id="t" placeholder="العنوان (مثال: Human Body L.15 - Phys)"><div class="row"><select id="k"><option value="lecture">محاضرة</option><option value="lab">Lab</option><option value="media">Media</option><option value="sg">Small group</option></select><input id="pl" placeholder="المكان"></div><div class="row"><input id="s" type="datetime-local" value="${nowLocal()}"><input id="n" type="datetime-local"></div><button id="add">إضافة</button></div>
+    <div class="card"><table>${list.map(s=>`<tr><td>${esc(s.title)}<br><span class="muted">${fmt(s.starts_at)} - ${s.count} حاضر - ${s.status==='open'?'مفتوح':s.status==='closed'?'مقفول':'لم يبدأ'}</span></td><td><button data-o="${s.id}">${s.status==='open'?'شاشة QR':'فتح'}</button></td></tr>`).join('')||'<tr><td class="muted">لا توجد سيشنات</td></tr>'}</table></div>`;
+    $('#add').onclick=async()=>{const st=$('#s').value;if(!$('#t').value||!st)return;await rpc('admin_create_session',{p_title:$('#t').value,p_kind:$('#k').value,p_start:new Date(st).toISOString(),p_end:$('#n').value?new Date($('#n').value).toISOString():null,p_place:$('#pl').value||null},T);S()};
+    document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>live(b.dataset.o))};
+  const live=async(id)=>{await rpc('admin_set_status',{p_id:id,p_status:'open'},T);
+    $('#tab').innerHTML=`<div class="card"><div id="qr"></div><div class="big" id="cd"></div><div class="muted" style="text-align:center">الـQR بيتجدد كل 30 ثانية. اعرضه على الشاشة والطلبة يمسحوه.</div><div class="ok big" id="cnt"></div><button id="att" class="sec">قائمة الحضور / تعديل يدوي</button><button id="cl" class="red">قفل الحضور</button><button id="bk" class="sec">رجوع</button></div>`;
+    let stop=false;const tick=async()=>{if(stop)return;try{const r=await rpc('admin_code',{p_id:id},T);
+      const url=location.origin+location.pathname+'#/scan?s='+id+'&c='+r.code;const q=qrcode(0,'M');q.addData(url);q.make();$('#qr').innerHTML=q.createSvgTag(6,2);
+      $('#cnt').textContent='حاضر: '+r.count;$('#cd').textContent=r.left+' ث'}catch(e){}
+      setTimeout(tick,r_wait())};const r_wait=()=>5000;
+    // refresh countdown locally
+    tick();
+    $('#cl').onclick=async()=>{stop=true;await rpc('admin_set_status',{p_id:id,p_status:'closed'},T);S()};
+    $('#bk').onclick=()=>{stop=true;S()};
+    $('#att').onclick=async()=>{stop=true;const a=await rpc('admin_attendees',{p_id:id},T);
+      $('#tab').innerHTML=`<div class="card"><button id="bk2" class="sec">رجوع</button><table>${a.map(x=>`<tr><td>${esc(x.name)}</td><td><input type="checkbox" data-e="${esc(x.email)}" ${x.present?'checked':''} style="width:auto"></td></tr>`).join('')}</table></div>`;
+      document.querySelectorAll('[data-e]').forEach(c=>c.onchange=()=>rpc('admin_mark',{p_id:id,p_email:c.dataset.e,p_present:c.checked},T));$('#bk2').onclick=()=>live(id)}};
+  const R=async()=>{const r=await rpc('admin_report',{},T);
+    $('#tab').innerHTML=`<div class="card"><div class="row"><input id="lm" type="number" value="${r.limit}"><input id="wm" type="number" value="${r.warn}"><button id="sv">حفظ الحد / التنبيه %</button></div><button id="csv" class="sec">تصدير CSV</button><table><tr><th>الاسم</th><th>حضر</th><th>غياب%</th></tr>${r.rows.map(x=>{const p=x.held?Math.round((x.held-x.attended)*1000/x.held)/10:0;return `<tr><td>${esc(x.name)}</td><td>${x.attended}/${x.held}</td><td style="color:${p>=r.limit?'var(--r)':p>=r.warn?'var(--o)':'inherit'}">${p}%</td></tr>`}).join('')}</table></div>`;
+    $('#sv').onclick=async()=>{await rpc('admin_set_limits',{p_limit:+$('#lm').value,p_warn:+$('#wm').value},T);R()};
+    $('#csv').onclick=()=>{const t='name,email,attended,held\n'+r.rows.map(x=>`"${x.name.replace(/"/g,'""')}",${x.email},${x.attended},${x.held}`).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='attendance.csv';a.click()}};
+  S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():R()});
+  $('#out').onclick=()=>{adminTok=null;staff()}}
+function route(){const h=location.hash;if(h.startsWith('#/scan'))scan(h.split('?')[1]||'');else if(h.startsWith('#/staff'))staff();else student()}
+addEventListener('hashchange',route);route();
+</script></body></html>
