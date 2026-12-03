@@ -317,7 +317,7 @@ ${milN?`<a href="${milU}" target="_blank" rel="noopener" style="display:block;ma
       const upd=()=>{const el=$('#cd');if(!el)return;const s=Math.floor((t0-Date.now())/1000);
         if(s<=0){el.innerHTML='Started<small>The lecture has started</small>';return}
         const dd=Math.floor(s/86400),hh=Math.floor(s%86400/3600),mm=Math.floor(s%3600/60),sc=s%60;
-        el.innerHTML=`${dd?dd+' day ':''}${(dd||hh)?hh+' hour ':''}${mm} minute ${sc} second<small>Time left until the lecture starts</small>`};
+        el.innerHTML=`${dd?dd+'d ':''}${(dd||hh)?hh+'h ':''}${mm}m ${sc}s<small>Time left until the lecture starts</small>`};
       upd();window.__cd=setInterval(upd,1000)}};
   const C=()=>{clearInterval(window.__cd);
     const row=co=>{const pct=co.held?Math.round(co.absent*1000/co.held)/10:0;
