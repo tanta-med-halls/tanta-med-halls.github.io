@@ -175,7 +175,7 @@ const _IC={
 function ic(n,sz){sz=sz||22;return `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true">${_IC[n]||''}</svg>`}
 
 // ---- language: English (default) / Arabic ----
-const BUILD='20261203-2000';
+const BUILD='20261203-2030';
 const LG=()=>{try{return localStorage.lang==='ar'?'ar':'en'}catch(e){return 'en'}};
 const LOC=()=>LG()==='ar'?'ar-EG':'en-GB';
 const LVL={'الفرقة الأولى':'Level 1','الفرقة الثانية':'Level 2','الفرقة الثالثة':'Level 3','الفرقة الرابعة':'Level 4','الفرقة الخامسة':'Level 5','الفرقة السادسة':'Level 6'};
@@ -236,7 +236,7 @@ function loginView(msg,after){
 async function student(){
   const c=cred();if(!c)return loginView('',student);
   $('#who').textContent='';
-  let d,ss,ex=[],nws=[],appc={};try{[d,ss,ex,nws,appc]=await Promise.all([rpc('student_dashboard',{p_email:c.e,p_pin:c.p}),rpc('student_sessions',{p_email:c.e,p_pin:c.p}),rpc('student_exams',{}).catch(()=>[]),rpc('student_news',{}).catch(()=>[]),rpc('student_app',{}).catch(()=>({}))])}catch(x){localStorage.removeItem('cred');return loginView(em(x.message),student)}
+  let d,ss,ex=[],nws=[],appc={};try{[d,ss,ex,nws,appc]=await Promise.all([rpc('student_dashboard',{p_email:c.e,p_pin:c.p}),rpc('student_sessions',{p_email:c.e,p_pin:c.p}),rpc('student_exams',{p_email:c.e,p_pin:c.p}).catch(()=>[]),rpc('student_news',{}).catch(()=>[]),rpc('student_app',{}).catch(()=>({}))])}catch(x){localStorage.removeItem('cred');return loginView(em(x.message),student)}
   $('#who').textContent=d.name;const meb=$('#me');if(meb)meb.onclick=()=>openDrawer(d);
   let wIdx=-1;
   const now0=Date.now();
