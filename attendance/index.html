@@ -127,12 +127,12 @@ async function student(){
     $('#ics').onclick=()=>{const z=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
       const ev=ss.map(s=>`BEGIN:VEVENT\r\nUID:${s.id}@portal\r\nDTSTAMP:${z(Date.now())}\r\nDTSTART:${z(s.starts_at)}\r\nDTEND:${z(s.ends_at||new Date(new Date(s.starts_at).getTime()+36e5))}\r\nSUMMARY:${s.course} - ${s.title}\r\nLOCATION:${s.place||''}\r\nEND:VEVENT`).join('\r\n');
       const b=new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//portal//AR\r\n'+ev+'\r\nEND:VCALENDAR'],{type:'text/calendar'});
-      const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='schedule.ics';a.click()}};
+      const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='schedule.ics';a.click()};
     $('#sub').onclick=async()=>{const f=await rpc('student_feed',{p_email:c.e,p_pin:c.p});
       if(!f||!f.token){$('#subbox').innerHTML='<div class="err">مش قادر أعمل رابط دلوقتي</div>';return}
       const u=SB_URL+'/functions/v1/cal?t='+f.token;
       $('#subbox').innerHTML=`<div class="ok"><b>رابط تقويمك الخاص</b><div style="word-break:break-all;font-size:.78em;direction:ltr;text-align:left" id="fu">${esc(u)}</div><button id="cp" class="sec" style="margin-top:6px">انسخ الرابط</button><p class="muted" style="font-size:.78em;margin:6px 0 0">ضيفه مرة واحدة: Google Calendar (إضافة تقويم ← من عنوان URL)، أو Outlook (إضافة تقويم ← الاشتراك من الويب)، أو iPhone (الإعدادات ← تقويم ← حسابات ← أخرى ← تقويم قابل للاشتراك). بيتحدّث لوحده وفيه تنبيه قبل كل سيشن بـ30 دقيقة. الرابط ده خاص بك، متبعتوش لحد.</p></div>`;
-      $('#cp').onclick=()=>{navigator.clipboard.writeText(u).then(()=>{$('#cp').textContent='اتنسخ ✓'})}};
+      $('#cp').onclick=()=>{navigator.clipboard.writeText(u).then(()=>{$('#cp').textContent='اتنسخ ✓'})}};};
 
   A();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='a'?A():S()});
   $('#out').onclick=()=>{localStorage.removeItem('cred');location.hash='';student()}}
