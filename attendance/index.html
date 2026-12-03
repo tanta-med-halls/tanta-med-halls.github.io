@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>بوابة الطالب - تجريبي</title>
+<title>بوابة الطالب</title>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <style>
 :root{--g:#0f6b5c;--bg:#f3f6f5;--r:#c0392b;--o:#d98a00}
@@ -22,8 +22,23 @@ button{background:var(--g);color:#fff;border:0;cursor:pointer;font-weight:600}bu
 table{width:100%;border-collapse:collapse;font-size:.92em}td,th{padding:6px;border-bottom:1px solid #e3ebe8;text-align:right}
 #qr{text-align:center}#qr svg,#qr img{width:min(80vw,340px);height:auto}
 .big{font-size:2em;font-weight:800;text-align:center}
+.wkbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.wkbar button{width:auto;margin:0;padding:6px 10px;font-size:.85em;flex:0 0 auto}
+.wklab{flex:1;text-align:center;font-weight:700;font-size:.92em}
+.ttwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #e3ebe8;border-radius:10px}
+.tt{min-width:100%}
+.ttrow{display:grid;grid-template-columns:40px repeat(6,minmax(88px,1fr))}
+.tt-dh{font-size:.72em;font-weight:700;text-align:center;padding:5px 2px;background:#f3f6f5;border-bottom:1px solid #e3ebe8;border-left:1px solid #eef2f1}
+.tt-times{position:relative;border-left:1px solid #e3ebe8}
+.tt-hl{position:absolute;right:0;left:0;font-size:.62em;color:#5b6b66;text-align:center;transform:translateY(-50%)}
+.tt-day{position:relative;border-left:1px solid #eef2f1;background:repeating-linear-gradient(to bottom,#fff 0 62px,#f1f6f4 62px 63px)}
+.blk{position:absolute;left:2px;right:2px;width:auto;margin:0;border:0;border-radius:6px;color:#fff;font-size:.62em;line-height:1.2;padding:3px;text-align:right;overflow:hidden;box-shadow:0 1px 2px #0002;font-weight:600}
+.blk b{display:block;font-size:1.1em;margin-bottom:1px;font-weight:800}
+.blk.past{box-shadow:inset 0 0 0 2px #ffd166}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 4px;font-size:.78em}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:middle}
 </style></head><body>
-<header><span>بوابة الطالب <small>نسخة تجريبية - Human Body</small></span><span id="who" class="muted" style="color:#fff"></span></header>
+<header><span>بوابة الطالب <small>برنامج CBMBP - المستوى الأول</small></span><span id="who" class="muted" style="color:#fff"></span></header>
 <main id="app"></main>
 <script>
 const SB_URL="https://ocncsotmcvxxetsduihh.supabase.co",SB_KEY="sb_publishable_X23qOf3a-SObnqnFQfcWCw_-nam0QtL";
@@ -55,21 +70,70 @@ async function student(){
   $('#who').textContent='';
   let d,ss;try{[d,ss]=await Promise.all([rpc('student_dashboard',{p_email:c.e,p_pin:c.p}),rpc('student_sessions',{p_email:c.e,p_pin:c.p})])}catch(x){localStorage.removeItem('cred');return loginView(em(x.message),student)}
   $('#who').textContent=d.name;
+  let wIdx=-1;
   let h=`<div class="tabs"><button class="on" data-t="a">حضوري</button><button data-t="s">جدولي</button><button class="sec" id="out">خروج</button></div><div id="tab"></div>`;
   app.innerHTML=h;
   const A=()=>{ $('#tab').innerHTML=d.courses.map(co=>{
     const pct=co.held?Math.round(co.absent*1000/co.held)/10:0, lim=co.limit_pct,w=co.warn_pct;
     const allowed=Math.floor(co.planned*lim/100), left=allowed-co.absent;
     let st=pct>=lim?`<div class="bad">وصلت لحد الحرمان (${lim}%). كلّم شؤون الطلبة.</div>`:pct>=w?`<div class="warn">تنبيه: غيابك ${pct}% وقرّبت من حد الحرمان (${lim}%). باقي لك ${Math.max(left,0)} غياب تقريباً.</div>`:`<div class="ok">وضعك آمن. باقي لك حوالي ${Math.max(left,0)} غياب قبل الحد.</div>`;
-    return `<div class="card"><h3>${esc(co.name)}</h3><div>حضرت <b>${co.attended}</b> من <b>${co.held}</b> محاضرة/سيشن اتعقدت</div><div>غياب: <b>${co.absent}</b> (${pct}%) - الحد ${lim}%</div><div class="bar"><i style="width:${Math.min(100,pct/lim*100)}%;background:${pct>=lim?'var(--r)':pct>=w?'var(--o)':'var(--g)'}"></i></div>${st}<p class="muted">النسبة محسوبة على السيشنات اللي اتفتح فيها الحضور فقط. الحد وحدّ التنبيه افتراضيين للتجربة وهيتأكدوا من اللائحة.</p></div>`}).join('')+
+    return `<div class="card"><h3>${esc(co.name)}</h3><div>حضرت <b>${co.attended}</b> من <b>${co.held}</b> محاضرة/سيشن اتعقدت</div><div>غياب: <b>${co.absent}</b> (${pct}%) - الحد ${lim}%</div><div class="bar"><i style="width:${Math.min(100,pct/lim*100)}%;background:${pct>=lim?'var(--r)':pct>=w?'var(--o)':'var(--g)'}"></i></div>${st}<p class="muted">النسبة محسوبة على السيشنات اللي اتفتح فيها الحضور فقط. حد الحرمان 25% حسب اللائحة، والتنبيه عند 20%.</p></div>`}).join('')+
     `<div class="card"><h4>آخر السيشنات</h4><table>${ss.filter(s=>s.status!=='scheduled').slice(-8).reverse().map(s=>`<tr><td>${esc(s.title)}</td><td>${fmt(s.starts_at)}</td><td>${s.present?'✅ حاضر':'❌ غائب'}</td></tr>`).join('')||'<tr><td class="muted">لسه مفيش سيشنات اتسجلت</td></tr>'}</table></div>`};
-  const S=()=>{const up=ss.filter(s=>s.status!=='closed'&&new Date(s.ends_at||s.starts_at)>new Date(Date.now()-864e5));
-    $('#tab').innerHTML=`<div class="card"><h4>الجدول</h4><table>${ss.map(s=>`<tr><td>${esc(s.title)}<br><span class="muted">${esc(s.place||'')}</span></td><td>${fmt(s.starts_at)}</td></tr>`).join('')||'<tr><td class="muted">لسه مفيش جدول مضاف</td></tr>'}</table>
-    <button id="ics">إضافة الجدول لتقويم الموبايل (.ics)</button></div>`;
+  const S=()=>{
+    const TZ='Africa/Cairo',PXM=1.05;
+    const CCOL={'Human Body':'#0f6b5c','Cell Biology':'#b5367a','Genetics':'#0e7490','Biostatistics':'#5b6b66'};
+    const DAYN=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+    const cp=iso=>{const o={};for(const p of new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(iso)))o[p.type]=p.value;return o};
+    const wstart=o=>{const d=new Date(Date.UTC(+o.year,+o.month-1,+o.day,12));d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+1)%7));return d};
+    const key=d=>d.toISOString().slice(0,10);
+    const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    const items=ss.map(s=>{const p=cp(s.starts_at),st=new Date(s.starts_at),en=new Date(s.ends_at||s.starts_at);
+      return Object.assign({},s,{_p:p,_ws:wstart(p),_min:+p.hour*60+ +p.minute,_dur:Math.max(50,Math.round((en-st)/6e4))})});
+    const weeks={};items.forEach(s=>{(weeks[key(s._ws)]=weeks[key(s._ws)]||[]).push(s)});
+    const wks=Object.keys(weeks).sort();
+    if(!wks.length){$('#tab').innerHTML='<div class="card muted">لسه مفيش جدول مضاف</div>';return}
+    if(wIdx<0||wIdx>=wks.length){const tk=key(wstart(cp(new Date().toISOString())));wIdx=wks.indexOf(tk);
+      if(wIdx<0){wIdx=wks.findIndex(k=>k>=tk);if(wIdx<0)wIdx=wks.length-1}}
+    const ws=new Date(wks[wIdx]+'T12:00:00Z'),we=new Date(ws);we.setUTCDate(we.getUTCDate()+4);
+    const list=weeks[wks[wIdx]];
+    const fmtL=d=>new Intl.DateTimeFormat('ar-EG-u-nu-latn',{day:'numeric',month:'long'}).format(d);
+    let mn=8*60,mx=17*60;list.forEach(s=>{mn=Math.min(mn,s._min);mx=Math.max(mx,s._min+s._dur)});
+    mn=Math.floor(mn/60)*60;mx=Math.ceil(mx/60)*60;const H=(mx-mn)*PXM;
+    let hours='';for(let h=mn;h<=mx;h+=60)hours+=`<div class="tt-hl" style="top:${(h-mn)*PXM}px">${hhmm(h)}</div>`;
+    const dhead=[0,1,2,3,4,5].map(i=>{const d=new Date(ws);d.setUTCDate(d.getUTCDate()+i);
+      return `<div class="tt-dh">${DAYN[i]}<br><span>${d.getUTCDate()}/${d.getUTCMonth()+1}</span></div>`}).join('');
+    const dcols=[0,1,2,3,4,5].map(i=>{
+      const di=list.filter(s=>Math.round((new Date(Date.UTC(+s._p.year,+s._p.month-1,+s._p.day,12))-ws)/864e5)===i).sort((a,b)=>a._min-b._min);
+      const bl=di.map(s=>{const top=(s._min-mn)*PXM,hgt=Math.max(28,s._dur*PXM-3);
+        const pt=(s.title||'').split(' - ');const lab=(pt[0]||'').replace(s.course,'').trim()||pt[0]||'';
+        return `<button class="blk${s.status!=='scheduled'?' past':''}" data-b="${s.id}" style="top:${top}px;height:${hgt}px;background:${CCOL[s.course]||'#0f6b5c'}"><b>${esc(lab)}</b>${esc(pt[1]||'')}</button>`}).join('');
+      return `<div class="tt-day" style="height:${H}px">${bl}</div>`}).join('');
+    const courses=[...new Set(ss.map(s=>s.course))];
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 8px">جدولي - ${esc(courses.length>1?'المواد كلها':'')}</h4>
+      <div class="wkbar"><button class="sec" id="pw">السابق</button><div class="wklab">${fmtL(ws)} - ${fmtL(we)}</div><button class="sec" id="nw">التالي</button></div>
+      <div class="ttwrap"><div class="tt"><div class="ttrow">${'<div class="tt-dh"></div>'}${dhead}</div><div class="ttrow"><div class="tt-times" style="height:${H}px">${hours}</div>${dcols}</div></div></div>
+      <div class="legend">${courses.map(c=>`<span><i style="background:${CCOL[c]||'#0f6b5c'}"></i>${esc(c)}</span>`).join('')}</div>
+      <div id="ttinfo"></div>
+      <button id="ics" style="margin-top:10px">إضافة الجدول كله لتقويم الموبايل (.ics)</button>
+      <button id="sub" class="sec" style="margin-top:8px">رابط تقويم بيتحدّث لوحده (اشتراك)</button>
+      <div id="subbox"></div>
+      <p class="muted" style="font-size:.8em">اضغط على أي بلوك تشوف تفاصيله. التوقيت بتوقيت القاهرة.</p></div>`;
+    $('#pw').onclick=()=>{wIdx=(wIdx-1+wks.length)%wks.length;S()};
+    $('#nw').onclick=()=>{wIdx=(wIdx+1)%wks.length;S()};
+    document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const s=items.find(x=>x.id===b.dataset.b);if(!s)return;
+      $('#ttinfo').innerHTML=`<div class="card" style="margin:10px 0 0"><b>${esc(s.title)}</b><div class="muted">${esc(s.course)}</div>
+        <div>${DAYN[(new Date(Date.UTC(+s._p.year,+s._p.month-1,+s._p.day,12)).getUTCDay()+1)%7]} ${s._p.day}/${s._p.month} - ${hhmm(s._min)} إلى ${hhmm(s._min+s._dur)}</div>
+        <div>${esc(s.place||'')}</div>${s.status!=='scheduled'?`<div>${s.present?'✅ حاضر':'❌ غائب'}</div>`:''}</div>`});
     $('#ics').onclick=()=>{const z=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
       const ev=ss.map(s=>`BEGIN:VEVENT\r\nUID:${s.id}@portal\r\nDTSTAMP:${z(Date.now())}\r\nDTSTART:${z(s.starts_at)}\r\nDTEND:${z(s.ends_at||new Date(new Date(s.starts_at).getTime()+36e5))}\r\nSUMMARY:${s.course} - ${s.title}\r\nLOCATION:${s.place||''}\r\nEND:VEVENT`).join('\r\n');
       const b=new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//portal//AR\r\n'+ev+'\r\nEND:VCALENDAR'],{type:'text/calendar'});
       const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='schedule.ics';a.click()}};
+    $('#sub').onclick=async()=>{const f=await rpc('student_feed',{p_email:c.e,p_pin:c.p});
+      if(!f||!f.token){$('#subbox').innerHTML='<div class="err">مش قادر أعمل رابط دلوقتي</div>';return}
+      const u=SB_URL+'/functions/v1/cal?t='+f.token;
+      $('#subbox').innerHTML=`<div class="ok"><b>رابط تقويمك الخاص</b><div style="word-break:break-all;font-size:.78em;direction:ltr;text-align:left" id="fu">${esc(u)}</div><button id="cp" class="sec" style="margin-top:6px">انسخ الرابط</button><p class="muted" style="font-size:.78em;margin:6px 0 0">ضيفه مرة واحدة: Google Calendar (إضافة تقويم ← من عنوان URL)، أو Outlook (إضافة تقويم ← الاشتراك من الويب)، أو iPhone (الإعدادات ← تقويم ← حسابات ← أخرى ← تقويم قابل للاشتراك). بيتحدّث لوحده وفيه تنبيه قبل كل سيشن بـ30 دقيقة. الرابط ده خاص بك، متبعتوش لحد.</p></div>`;
+      $('#cp').onclick=()=>{navigator.clipboard.writeText(u).then(()=>{$('#cp').textContent='اتنسخ ✓'})}};
+
   A();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='a'?A():S()});
   $('#out').onclick=()=>{localStorage.removeItem('cred');location.hash='';student()}}
 async function scan(q){
