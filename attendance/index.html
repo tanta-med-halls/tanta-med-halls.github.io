@@ -175,7 +175,7 @@ const _IC={
 function ic(n,sz){sz=sz||22;return `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true">${_IC[n]||''}</svg>`}
 
 // ---- language: English (default) / Arabic ----
-const BUILD='20261203-1820';
+const BUILD='20261203-1830';
 const LG=()=>{try{return localStorage.lang==='ar'?'ar':'en'}catch(e){return 'en'}};
 const LOC=()=>LG()==='ar'?'ar-EG':'en-GB';
 const LVL={'الفرقة الأولى':'Level 1','الفرقة الثانية':'Level 2','الفرقة الثالثة':'Level 3','الفرقة الرابعة':'Level 4','الفرقة الخامسة':'Level 5','الفرقة السادسة':'Level 6'};
@@ -584,6 +584,7 @@ async function staff(){
             :s.includes('not_found')?'No doctor account with this email':s.includes('short_pin')?'The PIN must be at least 4 digits':s}};
     };return}
   const T=adminTok;let list=await rpc('admin_sessions',{},T);let crs=await rpc('admin_courses',{},T);
+  let OWN=false;try{const o0=await rpc('admin_staff',{},T);OWN=!!o0.owner}catch(e){}
   let LV=Math.min(5,Math.max(0,+(localStorage.staffLevel===undefined?1:localStorage.staffLevel)));
   const crsL=()=>LV===0?crs:crs.filter(c=>+(c.level||1)===LV);
   const listL=()=>LV===0?list:list.filter(x=>+(x.level||1)===LV);
@@ -591,11 +592,12 @@ async function staff(){
   document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{LV=+b.dataset.lv;try{localStorage.staffLevel=LV}catch(e){}staff()});
   const nowLocal=()=>{const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
   const S=async()=>{list=await rpc('admin_sessions',{},T);
-    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">Lectures — ${LV?('Year '+LV):'All years'}</h4>${(()=>{const rows=listL();if(!rows.length)return '<p class="muted">No lectures for this year yet.</p>';const byY={};rows.forEach(x=>{const y=(LV===0?('Year '+(x.level||1)):'');const k=x.course||'—';byY[y]=byY[y]||{};byY[y][k]=byY[y][k]||{};const d=x.department||'Unassigned';byY[y][k][d]=byY[y][k][d]||[];byY[y][k][d].push(x)});const DP=['Anatomy','Physiology','Biochemistry','Histology','Pathology','Pharmacology','Microbiology','Community medicine','Biostatistics','Other'];return Object.keys(byY).map(yn=>(yn?`<div style="margin:16px 0 4px;padding:6px 8px;border-radius:8px;background:var(--chip);font-weight:800">${esc(yn)}</div>`:'')+Object.keys(byY[yn]).map(cn=>`<div style="margin:12px 0 2px;font-weight:800">${esc(cn)}</div>`+Object.keys(byY[yn][cn]).map(dn=>`<div class="muted" style="font-size:.8em;margin:8px 0 2px">${esc(dn)}</div><table>${byY[yn][cn][dn].map(x=>`<tr><td>${esc(x.title)}<br><span class="muted">${fmt(x.starts_at)} - ${x.count} Present - ${x.status==='open'?'Open':x.status==='closed'?'Closed':'Not started'}</span></td><td><button data-o="${x.id}">${x.status==='open'?'QR screen':'Open'}</button></td><td><button class="sec" data-l="${x.id}" style="font-size:.72em;padding:3px 6px">${x.require_location?'Location ✓':'Location ✗'}</button></td><td><select data-dp="${x.id}" style="font-size:.72em;padding:3px;width:auto">${[''].concat(DP).map(o=>`<option value="${o}" ${((x.department||'')===o)?'selected':''}>${o||'Department…'}</option>`).join('')}</select></td></tr>`).join('')}</table>`).join(''))).join('')})()}</div><div class="card"><h4>New lecture</h4><select id="c">${crsL().map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')||'<option value="">No courses for this year yet</option>'}</select><input id="t" placeholder="Title (example: Genetics L.8 - ...)"><div class="row"><select id="k"><option value="lecture">Lecture</option><option value="lab">Lab</option><option value="media">Media</option><option value="sg">Small group</option></select><input id="pl" placeholder="Place"></div><div class="row"><input id="s" type="datetime-local" value="${nowLocal()}"><input id="n" type="datetime-local"></div><button id="add">Add</button></div>
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">Lectures — ${LV?('Year '+LV):'All years'}</h4>${(()=>{const rows=listL();if(!rows.length)return '<p class="muted">No lectures for this year yet.</p>';const byY={};rows.forEach(x=>{const y=(LV===0?('Year '+(x.level||1)):'');const k=x.course||'—';byY[y]=byY[y]||{};byY[y][k]=byY[y][k]||{};const d=x.department||'Unassigned';byY[y][k][d]=byY[y][k][d]||[];byY[y][k][d].push(x)});const DP=['Anatomy','Physiology','Biochemistry','Histology','Pathology','Pharmacology','Microbiology','Community medicine','Biostatistics','Other'];return Object.keys(byY).map(yn=>(yn?`<div style="margin:16px 0 4px;padding:6px 8px;border-radius:8px;background:var(--chip);font-weight:800">${esc(yn)}</div>`:'')+Object.keys(byY[yn]).map(cn=>`<div style="margin:12px 0 2px;font-weight:800">${esc(cn)}</div>`+Object.keys(byY[yn][cn]).map(dn=>`<div class="muted" style="font-size:.8em;margin:8px 0 2px">${esc(dn)}</div><table>${byY[yn][cn][dn].map(x=>`<tr><td>${esc(x.title)}<br><span class="muted">${fmt(x.starts_at)} - ${x.count} Present - ${x.status==='open'?'Open':x.status==='closed'?'Closed':'Not started'}</span></td><td><button data-o="${x.id}">${x.status==='open'?'QR screen':'Open'}</button></td><td><button class="sec" data-l="${x.id}" style="font-size:.72em;padding:3px 6px">${x.require_location?'Location ✓':'Location ✗'}</button></td><td><select data-dp="${x.id}" style="font-size:.72em;padding:3px;width:auto">${[''].concat(DP).map(o=>`<option value="${o}" ${((x.department||'')===o)?'selected':''}>${o||'Department…'}</option>`).join('')}</select></td>${OWN?`<td><button class="sec" data-ed2="${x.id}" style="width:auto;font-size:.72em;padding:4px 8px">Edit</button></td>`:''}</tr>`).join('')}</table>`).join(''))).join('')})()}</div><div class="card"><h4>New lecture</h4><select id="c">${crsL().map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')||'<option value="">No courses for this year yet</option>'}</select><input id="t" placeholder="Title (example: Genetics L.8 - ...)"><div class="row"><select id="k"><option value="lecture">Lecture</option><option value="lab">Lab</option><option value="media">Media</option><option value="sg">Small group</option></select><input id="pl" placeholder="Place"></div><div class="row"><input id="s" type="datetime-local" value="${nowLocal()}"><input id="n" type="datetime-local"></div><button id="add">Add</button></div>
     <div class="card"><details><summary style="cursor:pointer;font-weight:800">Courses by year</summary><p class="muted" style="font-size:.8em;margin:8px 0 6px">Move a course to the year it is taught in.</p>${crs.map(c=>`<div class="dwrow"><span>${esc(c.name)}</span><select data-cl="${c.id}" style="width:auto;font-size:.8em;padding:4px">${[1,2,3,4,5].map(n=>`<option value="${n}" ${(+(c.level||1))===n?'selected':''}>Year ${n}</option>`).join('')}</select></div>`).join('')}</details></div>`;
     document.querySelectorAll('[data-cl]').forEach(sel=>sel.onchange=async()=>{await rpc('admin_set_course_level',{p_id:+sel.dataset.cl,p_level:+sel.value},T);crs=await rpc('admin_courses',{},T);staff()});
     $('#add').onclick=async()=>{const st=$('#s').value;if(!$('#t').value||!st)return;await rpc('admin_create_session2',{p_course:+$('#c').value,p_title:$('#t').value,p_kind:$('#k').value,p_start:new Date(st).toISOString(),p_end:$('#n').value?new Date($('#n').value).toISOString():null,p_place:$('#pl').value||null},T);S()};
     document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>live(b.dataset.o));
+    document.querySelectorAll('[data-ed2]').forEach(b=>b.onclick=()=>{const s2=list.find(x=>String(x.id)===String(b.dataset.ed2));if(s2)EDIT(s2)});
     document.querySelectorAll('[data-dp]').forEach(sel=>sel.onchange=async()=>{await rpc('admin_set_session_dept',{p_id:+sel.dataset.dp,p_dept:sel.value},T);S()});
     document.querySelectorAll('[data-l]').forEach(b=>b.onclick=async()=>{const s=list.find(x=>x.id===b.dataset.l);if(!s)return;
       if(s.require_location){await rpc('admin_set_location',{p_id:s.id,p_on:false},T);return S()}
@@ -618,6 +620,30 @@ async function staff(){
       $('#tab').innerHTML=`<div class="card"><button id="bk2" class="sec">Back</button><table>${a.map(x=>`<tr><td>${esc(x.name)}</td><td><input type="checkbox" data-e="${esc(x.email)}" ${x.present?'checked':''} style="width:auto"></td></tr>`).join('')}</table></div>`;
       document.querySelectorAll('[data-e]').forEach(c=>c.onchange=()=>rpc('admin_mark',{p_id:id,p_email:c.dataset.e,p_present:c.checked},T));$('#bk2').onclick=()=>live(id)}};
 
+  const EDIT=(s2)=>{
+    const toLocal=v=>{if(!v)return '';const d=new Date(v);const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,16)};
+    const cid=((crs.find(c=>c.name===s2.course))||{}).id||'';
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 10px">Edit lecture</h4>
+      <input id="et" placeholder="Title" value="${esc(s2.title||'')}">
+      <select id="ec">${crs.map(c=>`<option value="${c.id}" ${String(c.id)===String(cid)?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+      <div class="row"><select id="ek">${[['lecture','Lecture'],['lab','Lab'],['media','Media'],['sg','Small group']].map(k=>`<option value="${k[0]}" ${s2.kind===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select><input id="ep" placeholder="Place" value="${esc(s2.place||'')}"></div>
+      <div class="row"><input id="es" type="datetime-local" value="${toLocal(s2.starts_at)}"><input id="en" type="datetime-local" value="${toLocal(s2.ends_at)}"></div>
+      <input id="ed" placeholder="Department" value="${esc(s2.department||'')}">
+      <button id="esv">Save changes</button>
+      <button id="edel" class="red">Delete this lecture</button>
+      <button id="ecn" class="sec">Cancel</button>
+      <div class="err" id="em"></div></div>`;
+    $('#ecn').onclick=()=>S();
+    $('#esv').onclick=async()=>{const t=$('#et').value.trim(),st=$('#es').value,m=$('#em');m.textContent='';
+      if(!t){m.textContent='Enter a title';return}
+      if(!st){m.textContent='Enter the date and time';return}
+      try{await rpc('admin_save_session',{p_id:s2.id,p_course:+$('#ec').value,p_title:t,p_kind:$('#ek').value,
+        p_start:new Date(st).toISOString(),p_end:$('#en').value?new Date($('#en').value).toISOString():null,
+        p_place:$('#ep').value.trim()||null,p_dept:$('#ed').value.trim()||null},T);await S()}
+      catch(e){m.textContent=String((e&&e.message)||e)}};
+    $('#edel').onclick=async()=>{if(!confirm('Delete this lecture and its attendance records?'))return;
+      try{await rpc('admin_del_session',{p_id:s2.id},T);await S()}catch(e){$('#em').textContent=String((e&&e.message)||e)}};
+  };
   const ME=async()=>{
     let email='',created='';
     try{const r=await fetch(SB_URL+'/auth/v1/user',{headers:{apikey:SB_KEY,Authorization:'Bearer '+T}});const j=await r.json();email=j.email||'';created=j.created_at||''}catch(e){}
@@ -749,7 +775,7 @@ async function staff(){
         ${own?`<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">${d.activated?'':`<span class="muted" style="font-size:.75em">Code</span><b style="direction:ltr;letter-spacing:2px">${esc(d.code||'-')}</b>`}
           <button class="sec" data-ed="${d.id}" style="width:auto;font-size:.75em;padding:6px 10px">Edit</button>
           <button class="sec" data-nc="${d.id}" style="width:auto;font-size:.75em;padding:6px 10px">${d.activated?'Reset access':'New code'}</button>
-          <button class="red" data-dl="${d.id}" style="width:auto;font-size:.75em;padding:6px 10px">Remove</button></div>`:''}
+          ${d.device?`<button class="sec" data-ud3="${d.id}" style="width:auto;font-size:.75em;padding:6px 10px">Unlink device</button>`:''}<button class="red" data-dl="${d.id}" style="width:auto;font-size:.75em;padding:6px 10px">Remove</button></div>`:''}
       </div>`).join(''):'<p class="muted">No doctors added yet.</p>'}</div>
     ${own?`<div class="card"><h4 style="margin:0 0 8px">${ed?'Edit doctor':'Add a doctor'}</h4>
       <input id="dn" placeholder="Doctor name" value="${ed?esc(ed.name):''}">
@@ -765,6 +791,7 @@ async function staff(){
     if(own){
       if($('#dcancel'))$('#dcancel').onclick=()=>{window._staffEdit=null;ST2()};
       document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{window._staffEdit=list.find(x=>String(x.id)===String(b.dataset.ed));ST2()});
+      document.querySelectorAll('[data-ud3]').forEach(b=>b.onclick=async()=>{if(!confirm('Unlink the phone from this doctor? They can sign in again on a new phone with the same PIN.'))return;await rpc('admin_unlink_staff_device',{p_id:+b.dataset.ud3},T);ST2()});
       document.querySelectorAll('[data-dl]').forEach(b=>b.onclick=async()=>{const d=list.find(x=>String(x.id)===String(b.dataset.dl));if(!confirm('Remove '+((d&&d.name)||'this doctor')+'? They will not be able to sign in.'))return;await rpc('admin_del_staff',{p_id:+b.dataset.dl},T);window._staffEdit=null;ST2()});
       document.querySelectorAll('[data-nc]').forEach(b=>b.onclick=async()=>{if(!confirm('Create a new activation code? The old PIN stops working.'))return;const o=await rpc('admin_new_staff_code',{p_id:+b.dataset.nc},T);await ST2();const t=document.createElement('div');t.className='card';t.innerHTML='<b>New activation code: <span style="direction:ltr;letter-spacing:2px">'+esc((o&&o.code)||'')+'</span></b><div class="muted" style="font-size:.8em">Send it to the doctor. It works for 14 days and for one activation.</div>';$('#tab').prepend(t)});
       $('#dsave').onclick=async()=>{const nm=$('#dn').value.trim(),em=$('#dmail').value.trim();const ys=[...sel].sort((a,b)=>a-b);
