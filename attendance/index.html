@@ -170,6 +170,7 @@ const _IC={
 function ic(n,sz){sz=sz||22;return `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true">${_IC[n]||''}</svg>`}
 
 // ---- language: English (default) / Arabic ----
+const BUILD='20261203-1532';
 const LG=()=>{try{return localStorage.lang==='ar'?'ar':'en'}catch(e){return 'en'}};
 const LOC=()=>LG()==='ar'?'ar-EG':'en-GB';
 const LVL={'الفرقة الأولى':'Level 1','الفرقة الثانية':'Level 2','الفرقة الثالثة':'Level 3','الفرقة الرابعة':'Level 4','الفرقة الخامسة':'Level 5','الفرقة السادسة':'Level 6'};
@@ -678,8 +679,11 @@ async function staff(){
     document.querySelectorAll('[data-nd]').forEach(b=>b.onclick=async()=>{await rpc('admin_del_news',{p_id:b.dataset.nd},T);N2()});
     $('#msave').onclick=async()=>{await rpc('admin_set_app',{p_military_url:$('#mu').value.trim(),p_military_notice:$('#mn2').value.trim()},T);N2()};
   };
-  S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():b.dataset.t==='g'?G2():b.dataset.t==='n'?N2():b.dataset.t==='pr'?ME():b.dataset.t==='se'?SET():R()});
+  const FAIL=e=>{$('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 8px">This screen could not load</h4><p class="muted" style="font-size:.85em">${esc(String((e&&e.message)||e||'Unknown error'))}</p><button id="rl2">Reload the page</button></div>`;const b2=$('#rl2');if(b2)b2.onclick=()=>location.reload()};
+  const safe=fn=>async()=>{try{await fn()}catch(e){FAIL(e)}};
+  safe(S)();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');safe(b.dataset.t==='s'?S:b.dataset.t==='g'?G2:b.dataset.t==='n'?N2:b.dataset.t==='pr'?ME:b.dataset.t==='se'?SET:R)()});
   $('#out').onclick=()=>{adminTok=null;staff()}}
+try{fetch('build.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(!v||v===BUILD)return;let seen='';try{seen=localStorage.seenBuild||''}catch(e){}if(seen===v)return;try{localStorage.seenBuild=v}catch(e){}location.replace(location.pathname+'?b='+encodeURIComponent(v)+location.hash)}).catch(()=>{})}catch(e){}
 function route(){const h=location.hash;if(h.startsWith('#/scan'))scan(h.split('?')[1]||'');else if(h.startsWith('#/staff'))staff();else student()}
 addEventListener('hashchange',route);route();
 </script></body></html>
