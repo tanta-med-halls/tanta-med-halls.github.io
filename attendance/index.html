@@ -50,10 +50,11 @@ async function rpc(fn,args={},tok){
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const m=(j.message||'error');throw new Error(m)}
   return j}
-const ERR={not_found:'الإيميل غير موجود في كشف الطلبة',bad_pin:'الرقم السري غير صحيح',locked:'تم قفل الحساب 10 دقائق بسبب محاولات خاطئة',short_pin:'الرقم السري لازم 4 أرقام/حروف على الأقل',closed:'الحضور غير مفتوح لهذه المحاضرة',expired:'الكود انتهى، امسح الـQR الحالي من الشاشة',device_used:'هذا الموبايل سجّل حضور طالب آخر في نفس المحاضرة',no_session:'المحاضرة غير موجودة'};
+const ERR={not_found:'الإيميل غير موجود في كشف الطلبة',bad_pin:'الرقم السري غير صحيح',locked:'تم قفل الحساب 10 دقائق بسبب محاولات خاطئة',short_pin:'الرقم السري لازم 4 أرقام/حروف على الأقل',closed:'الحضور غير مفتوح لهذه المحاضرة',expired:'الكود انتهى، امسح الـQR الحالي من الشاشة',device_used:'هذا الموبايل سجّل حضور طالب آخر في نفس المحاضرة',no_session:'المحاضرة غير موجودة',no_device:'افتح الصفحة من الموبايل تاني (المتصفح مش مبعت بياناته)',device_other:'الموبايل ده مربوط بحساب طالب تاني. لو ده موبايلك كلّم الدكتور يفك الربط.',device_mismatch:'الموبايل ده مش مربوط بحسابك. حسابك مربوط بموبايل تاني - كلّم الدكتور يفك الربط لو غيّرت موبايلك.',need_location:'المحاضرة دي بتطلب الموقع، لازم تسمح للمتصفح يقرا موقعك',too_far:'إنت بعيد عن مكان المحاضرة. اقرب من القاعة وحاول تاني.',no_center:'المحاضرة دي مفعّل فيها الموقع بس مكانها مش متحدد، كلّم الدكتور'};
 const em=m=>ERR[m]||m;
 const fmt=(t)=>new Date(t).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const dev=()=>{let d=localStorage.dev;if(!d){d=crypto.randomUUID();localStorage.dev=d}return d};
+const fp=()=>{try{const s=[navigator.userAgent,navigator.platform||'',screen.width+'x'+screen.height,screen.colorDepth,Intl.DateTimeFormat().resolvedOptions().timeZone].join('|');let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return 'fp'+Math.abs(h).toString(36)}catch(e){return null}};
 function cred(){try{return JSON.parse(localStorage.cred||'null')}catch(e){return null}}
 
 /* ---------- student ---------- */
@@ -62,7 +63,7 @@ function loginView(msg,after){
   <input id="e" type="email" placeholder="الإيميل الجامعي" autocomplete="username"><input id="p" type="password" placeholder="الرقم السري" autocomplete="current-password">
   <button id="go">دخول</button><div class="err" id="m">${esc(msg||'')}</div></div>`;
   $('#go').onclick=async()=>{const e=$('#e').value.trim().toLowerCase(),p=$('#p').value;
-    try{const r=await rpc('student_login',{p_email:e,p_pin:p});
+    try{const r=await rpc('student_login',{p_email:e,p_pin:p,p_device:dev(),p_fp:fp()});
       if(r.error){$('#m').textContent=em(r.error);return}
       localStorage.cred=JSON.stringify({e,p});after()}catch(x){$('#m').textContent=em(x.message)}}}
 async function student(){
@@ -140,7 +141,12 @@ async function scan(q){
   const p=new URLSearchParams(q),sid=p.get('s'),code=p.get('c');
   const c=cred();
   const run=async()=>{const c2=cred();app.innerHTML='<div class="card">جاري تسجيل الحضور...</div>';
-    try{const r=await rpc('mark_attendance',{p_email:c2.e,p_pin:c2.p,p_session:sid,p_code:code,p_device:dev()});
+    try{let lat=null,lon=null;
+      try{const inf=await rpc('session_info',{p_id:sid});
+        if(inf&&inf.require_location){app.innerHTML='<div class="card">بنتأكد من موقعك قبل التسجيل...</div>';
+          const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:9000,enableHighAccuracy:true}));
+          lat=pos.coords.latitude;lon=pos.coords.longitude}}catch(e){}
+      const r=await rpc('mark_attendance',{p_email:c2.e,p_pin:c2.p,p_session:sid,p_code:code,p_device:dev(),p_lat:lat,p_lon:lon});
       app.innerHTML=r.ok?`<div class="card"><div class="ok big">✅ تم تسجيل حضورك</div><p>${esc(r.title||'')}${r.already?' (كنت مسجّل قبل كده)':''}</p><button id="d">لوحة حضوري</button></div>`:`<div class="card"><div class="bad">${esc(em(r.error))}</div></div>`;
       if(r.ok)$('#d').onclick=()=>{location.hash='';student()}}catch(x){localStorage.removeItem('cred');loginView(em(x.message),run)}};
   if(!c)loginView('سجّل دخولك الأول عشان نسجل حضورك',run);else run()}
@@ -155,9 +161,16 @@ async function staff(){
   const nowLocal=()=>{const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
   const S=async()=>{list=await rpc('admin_sessions',{},T);
     $('#tab').innerHTML=`<div class="card"><h4>سيشن جديدة</h4><select id="c">${crs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><input id="t" placeholder="العنوان (مثال: Genetics L.8 - ...)"><div class="row"><select id="k"><option value="lecture">محاضرة</option><option value="lab">Lab</option><option value="media">Media</option><option value="sg">Small group</option></select><input id="pl" placeholder="المكان"></div><div class="row"><input id="s" type="datetime-local" value="${nowLocal()}"><input id="n" type="datetime-local"></div><button id="add">إضافة</button></div>
-    <div class="card"><table>${list.map(s=>`<tr><td>${esc(s.title)}<br><span class="muted">${fmt(s.starts_at)} - ${s.count} حاضر - ${s.status==='open'?'مفتوح':s.status==='closed'?'مقفول':'لم يبدأ'}</span></td><td><button data-o="${s.id}">${s.status==='open'?'شاشة QR':'فتح'}</button></td></tr>`).join('')||'<tr><td class="muted">لا توجد سيشنات</td></tr>'}</table></div>`;
+    <div class="card"><table>${list.map(s=>`<tr><td>${esc(s.title)}<br><span class="muted">${fmt(s.starts_at)} - ${s.count} حاضر - ${s.status==='open'?'مفتوح':s.status==='closed'?'مقفول':'لم يبدأ'}</span></td><td><button data-o="${s.id}">${s.status==='open'?'شاشة QR':'فتح'}</button></td><td><button class="sec" data-l="${s.id}" style="font-size:.72em;padding:3px 6px">${s.require_location?'الموقع ✓':'الموقع ✗'}</button></td></tr>`).join('')||'<tr><td class="muted">لا توجد سيشنات</td></tr>'}</table></div>`;
     $('#add').onclick=async()=>{const st=$('#s').value;if(!$('#t').value||!st)return;await rpc('admin_create_session2',{p_course:+$('#c').value,p_title:$('#t').value,p_kind:$('#k').value,p_start:new Date(st).toISOString(),p_end:$('#n').value?new Date($('#n').value).toISOString():null,p_place:$('#pl').value||null},T);S()};
-    document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>live(b.dataset.o))};
+    document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>live(b.dataset.o));
+    document.querySelectorAll('[data-l]').forEach(b=>b.onclick=async()=>{const s=list.find(x=>x.id===b.dataset.l);if(!s)return;
+      if(s.require_location){await rpc('admin_set_location',{p_id:s.id,p_on:false},T);return S()}
+      b.textContent='...';
+      try{const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:9000,enableHighAccuracy:true}));
+        await rpc('admin_set_location',{p_id:s.id,p_on:true,p_lat:pos.coords.latitude,p_lon:pos.coords.longitude,p_radius:300},T)}
+      catch(e){alert('لازم تسمح بالموقع عشان نحدد مكان المحاضرة من مكانك الحالي')}
+      S()})};
   const live=async(id)=>{await rpc('admin_set_status',{p_id:id,p_status:'open'},T);
     $('#tab').innerHTML=`<div class="card"><div id="qr"></div><div class="big" id="cd"></div><div class="muted" style="text-align:center">الـQR بيتجدد كل 30 ثانية. اعرضه على الشاشة والطلبة يمسحوه.</div><div class="ok big" id="cnt"></div><button id="att" class="sec">قائمة الحضور / تعديل يدوي</button><button id="cl" class="red">قفل الحضور</button><button id="bk" class="sec">رجوع</button></div>`;
     let stop=false;const tick=async()=>{if(stop)return;try{const r=await rpc('admin_code',{p_id:id},T);
@@ -172,17 +185,27 @@ async function staff(){
       $('#tab').innerHTML=`<div class="card"><button id="bk2" class="sec">رجوع</button><table>${a.map(x=>`<tr><td>${esc(x.name)}</td><td><input type="checkbox" data-e="${esc(x.email)}" ${x.present?'checked':''} style="width:auto"></td></tr>`).join('')}</table></div>`;
       document.querySelectorAll('[data-e]').forEach(c=>c.onchange=()=>rpc('admin_mark',{p_id:id,p_email:c.dataset.e,p_present:c.checked},T));$('#bk2').onclick=()=>live(id)}};
   const R=async()=>{const r=await rpc('admin_report',{},T);const cs=r.courses||[];
+    let fl={};try{fl=(await rpc('admin_flags',{},T))||{}}catch(e){}
     const cell=(x,c)=>{const p=(x.per&&x.per[c.id])||{h:0,a:0};if(!p.h)return '<td class="muted">-</td>';
       const pc=Math.round((p.h-p.a)*1000/p.h)/10;const col=pc>=r.limit?'var(--r)':pc>=r.warn?'var(--o)':'inherit';
       return `<td style="color:${col}">${pc}%<br><span class="muted" style="font-size:.8em">${p.a}/${p.h}</span></td>`};
+    const devCell=x=>x.device?`<td style="white-space:nowrap"><span class="muted" style="font-size:.72em;direction:ltr">${esc(x.device.id)}</span><br><button class="sec" data-rd="${esc(x.email)}" style="font-size:.7em;padding:2px 6px;margin-top:2px">فك الربط</button></td>`:'<td class="muted">-</td>';
+    const bursts=fl.bursts||[],shared=fl.shared_devices||[],sharedFp=fl.shared_fp||[];
+    const flagHtml=(bursts.length||shared.length||sharedFp.length)?[
+      ...bursts.map(b=>`<div class="warn">${esc(b.title)}: ${b.scans} تسجيل في ${b.span} ثانية - ${fmt(b.starts_at)}</div>`),
+      ...shared.map(d=>`<div class="bad">موبايل واحد (${esc(d.device)}) سجّل حضور لـ ${d.students} طلاب: ${esc(d.names)}</div>`),
+      ...sharedFp.map(f=>`<div class="warn">نفس بصمة الموبايل على ${f.accounts} حسابات: ${esc(f.names)}</div>`)
+    ].join(''):'<p class="muted">مفيش حاجة مريبة لحد الآن.</p>';
     $('#tab').innerHTML=`<div class="card"><div class="row"><input id="lm" type="number" value="${r.limit}"><input id="wm" type="number" value="${r.warn}"><button id="sv">حفظ الحد / التنبيه %</button></div>
     <p class="muted" style="font-size:.85em">الغياب محسوب لكل مادة لوحدها (حد الحرمان ${r.limit}%). الخانة الفاضية معناها إن المادة لسه مفتحتش سيشنات.</p>
     <button id="csv" class="sec">تصدير CSV</button>
-    <div style="overflow-x:auto"><table><tr><th>الاسم</th>${cs.map(c=>`<th>${esc(c.name)}</th>`).join('')}</tr>
-    ${r.rows.map(x=>`<tr><td>${esc(x.name)}</td>${cs.map(c=>cell(x,c)).join('')}</tr>`).join('')}</table></div></div>`;
+    <div style="overflow-x:auto"><table><tr><th>الاسم</th><th>الموبايل</th>${cs.map(c=>`<th>${esc(c.name)}</th>`).join('')}</tr>
+    ${r.rows.map(x=>`<tr><td>${esc(x.name)}</td>${devCell(x)}${cs.map(c=>cell(x,c)).join('')}</tr>`).join('')}</table></div></div>
+    <div class="card"><h4>مؤشرات غش محتملة</h4>${flagHtml}<p class="muted" style="font-size:.8em">${fl.unbound??0} طالب لسه ما ربطش موبايله (هيتربط عند أول دخول جديد).</p></div>`;
     $('#sv').onclick=async()=>{await rpc('admin_set_limits',{p_limit:+$('#lm').value,p_warn:+$('#wm').value},T);R()};
-    $('#csv').onclick=()=>{const head=['name','email'].concat(cs.map(c=>c.name+' attended'),cs.map(c=>c.name+' held'));
-      const lines=r.rows.map(x=>{const p=x.per||{};return [`"${x.name.replace(/"/g,'""')}"`,x.email].concat(cs.map(c=>(p[c.id]||{a:0}).a),cs.map(c=>(p[c.id]||{h:0}).h)).join(',')});
+    document.querySelectorAll('[data-rd]').forEach(b=>b.onclick=async()=>{if(!confirm('فك ربط موبايل '+b.dataset.rd+'؟'))return;await rpc('admin_reset_device',{p_email:b.dataset.rd},T);R()});
+    $('#csv').onclick=()=>{const head=['name','email','device'].concat(cs.map(c=>c.name+' attended'),cs.map(c=>c.name+' held'));
+      const lines=r.rows.map(x=>{const p=x.per||{};return [`"${x.name.replace(/"/g,'""')}"`,x.email,(x.device||{}).id||''].concat(cs.map(c=>(p[c.id]||{a:0}).a),cs.map(c=>(p[c.id]||{h:0}).h)).join(',')});
       const t=head.join(',')+'\n'+lines.join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='attendance.csv';a.click()}};
   S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():R()});
   $('#out').onclick=()=>{adminTok=null;staff()}}
