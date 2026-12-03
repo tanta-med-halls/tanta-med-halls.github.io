@@ -150,13 +150,13 @@ async function staff(){
   if(!adminTok){app.innerHTML=`<div class="card"><h3>دخول الدكتور / الإدارة</h3><input id="e" type="email" placeholder="الإيميل"><input id="p" type="password" placeholder="الباسورد"><button id="go">دخول</button><div class="err" id="m"></div></div>`;
     $('#go').onclick=async()=>{const r=await fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('#e').value.trim(),password:$('#p').value})});const j=await r.json();
       if(!j.access_token){$('#m').textContent='بيانات الدخول غلط';return}adminTok=j.access_token;try{await rpc('admin_sessions',{},adminTok);staff()}catch(x){adminTok=null;$('#m').textContent='الحساب ده مش مصرّح له'}};return}
-  const T=adminTok;let list=await rpc('admin_sessions',{},T);
+  const T=adminTok;let list=await rpc('admin_sessions',{},T);let crs=await rpc('admin_courses',{},T);
   app.innerHTML=`<div class="tabs"><button class="on" data-t="s">السيشنات</button><button data-t="r">التقرير</button><button class="sec" id="out">خروج</button></div><div id="tab"></div>`;
   const nowLocal=()=>{const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
   const S=async()=>{list=await rpc('admin_sessions',{},T);
-    $('#tab').innerHTML=`<div class="card"><h4>سيشن جديدة</h4><input id="t" placeholder="العنوان (مثال: Human Body L.15 - Phys)"><div class="row"><select id="k"><option value="lecture">محاضرة</option><option value="lab">Lab</option><option value="media">Media</option><option value="sg">Small group</option></select><input id="pl" placeholder="المكان"></div><div class="row"><input id="s" type="datetime-local" value="${nowLocal()}"><input id="n" type="datetime-local"></div><button id="add">إضافة</button></div>
+    $('#tab').innerHTML=`<div class="card"><h4>سيشن جديدة</h4><select id="c">${crs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><input id="t" placeholder="العنوان (مثال: Genetics L.8 - ...)"><div class="row"><select id="k"><option value="lecture">محاضرة</option><option value="lab">Lab</option><option value="media">Media</option><option value="sg">Small group</option></select><input id="pl" placeholder="المكان"></div><div class="row"><input id="s" type="datetime-local" value="${nowLocal()}"><input id="n" type="datetime-local"></div><button id="add">إضافة</button></div>
     <div class="card"><table>${list.map(s=>`<tr><td>${esc(s.title)}<br><span class="muted">${fmt(s.starts_at)} - ${s.count} حاضر - ${s.status==='open'?'مفتوح':s.status==='closed'?'مقفول':'لم يبدأ'}</span></td><td><button data-o="${s.id}">${s.status==='open'?'شاشة QR':'فتح'}</button></td></tr>`).join('')||'<tr><td class="muted">لا توجد سيشنات</td></tr>'}</table></div>`;
-    $('#add').onclick=async()=>{const st=$('#s').value;if(!$('#t').value||!st)return;await rpc('admin_create_session',{p_title:$('#t').value,p_kind:$('#k').value,p_start:new Date(st).toISOString(),p_end:$('#n').value?new Date($('#n').value).toISOString():null,p_place:$('#pl').value||null},T);S()};
+    $('#add').onclick=async()=>{const st=$('#s').value;if(!$('#t').value||!st)return;await rpc('admin_create_session2',{p_course:+$('#c').value,p_title:$('#t').value,p_kind:$('#k').value,p_start:new Date(st).toISOString(),p_end:$('#n').value?new Date($('#n').value).toISOString():null,p_place:$('#pl').value||null},T);S()};
     document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>live(b.dataset.o))};
   const live=async(id)=>{await rpc('admin_set_status',{p_id:id,p_status:'open'},T);
     $('#tab').innerHTML=`<div class="card"><div id="qr"></div><div class="big" id="cd"></div><div class="muted" style="text-align:center">الـQR بيتجدد كل 30 ثانية. اعرضه على الشاشة والطلبة يمسحوه.</div><div class="ok big" id="cnt"></div><button id="att" class="sec">قائمة الحضور / تعديل يدوي</button><button id="cl" class="red">قفل الحضور</button><button id="bk" class="sec">رجوع</button></div>`;
@@ -171,10 +171,19 @@ async function staff(){
     $('#att').onclick=async()=>{stop=true;const a=await rpc('admin_attendees',{p_id:id},T);
       $('#tab').innerHTML=`<div class="card"><button id="bk2" class="sec">رجوع</button><table>${a.map(x=>`<tr><td>${esc(x.name)}</td><td><input type="checkbox" data-e="${esc(x.email)}" ${x.present?'checked':''} style="width:auto"></td></tr>`).join('')}</table></div>`;
       document.querySelectorAll('[data-e]').forEach(c=>c.onchange=()=>rpc('admin_mark',{p_id:id,p_email:c.dataset.e,p_present:c.checked},T));$('#bk2').onclick=()=>live(id)}};
-  const R=async()=>{const r=await rpc('admin_report',{},T);
-    $('#tab').innerHTML=`<div class="card"><div class="row"><input id="lm" type="number" value="${r.limit}"><input id="wm" type="number" value="${r.warn}"><button id="sv">حفظ الحد / التنبيه %</button></div><button id="csv" class="sec">تصدير CSV</button><table><tr><th>الاسم</th><th>حضر</th><th>غياب%</th></tr>${r.rows.map(x=>{const p=x.held?Math.round((x.held-x.attended)*1000/x.held)/10:0;return `<tr><td>${esc(x.name)}</td><td>${x.attended}/${x.held}</td><td style="color:${p>=r.limit?'var(--r)':p>=r.warn?'var(--o)':'inherit'}">${p}%</td></tr>`}).join('')}</table></div>`;
+  const R=async()=>{const r=await rpc('admin_report',{},T);const cs=r.courses||[];
+    const cell=(x,c)=>{const p=(x.per&&x.per[c.id])||{h:0,a:0};if(!p.h)return '<td class="muted">-</td>';
+      const pc=Math.round((p.h-p.a)*1000/p.h)/10;const col=pc>=r.limit?'var(--r)':pc>=r.warn?'var(--o)':'inherit';
+      return `<td style="color:${col}">${pc}%<br><span class="muted" style="font-size:.8em">${p.a}/${p.h}</span></td>`};
+    $('#tab').innerHTML=`<div class="card"><div class="row"><input id="lm" type="number" value="${r.limit}"><input id="wm" type="number" value="${r.warn}"><button id="sv">حفظ الحد / التنبيه %</button></div>
+    <p class="muted" style="font-size:.85em">الغياب محسوب لكل مادة لوحدها (حد الحرمان ${r.limit}%). الخانة الفاضية معناها إن المادة لسه مفتحتش سيشنات.</p>
+    <button id="csv" class="sec">تصدير CSV</button>
+    <div style="overflow-x:auto"><table><tr><th>الاسم</th>${cs.map(c=>`<th>${esc(c.name)}</th>`).join('')}</tr>
+    ${r.rows.map(x=>`<tr><td>${esc(x.name)}</td>${cs.map(c=>cell(x,c)).join('')}</tr>`).join('')}</table></div></div>`;
     $('#sv').onclick=async()=>{await rpc('admin_set_limits',{p_limit:+$('#lm').value,p_warn:+$('#wm').value},T);R()};
-    $('#csv').onclick=()=>{const t='name,email,attended,held\n'+r.rows.map(x=>`"${x.name.replace(/"/g,'""')}",${x.email},${x.attended},${x.held}`).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='attendance.csv';a.click()}};
+    $('#csv').onclick=()=>{const head=['name','email'].concat(cs.map(c=>c.name+' attended'),cs.map(c=>c.name+' held'));
+      const lines=r.rows.map(x=>{const p=x.per||{};return [`"${x.name.replace(/"/g,'""')}"`,x.email].concat(cs.map(c=>(p[c.id]||{a:0}).a),cs.map(c=>(p[c.id]||{h:0}).h)).join(',')});
+      const t=head.join(',')+'\n'+lines.join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='attendance.csv';a.click()}};
   S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():R()});
   $('#out').onclick=()=>{adminTok=null;staff()}}
 function route(){const h=location.hash;if(h.startsWith('#/scan'))scan(h.split('?')[1]||'');else if(h.startsWith('#/staff'))staff();else student()}
