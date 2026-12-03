@@ -184,6 +184,7 @@ async function student(){
   const now0=Date.now();
   const nxs=ss.filter(x=>new Date(x.starts_at).getTime()>now0).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at))[0];
   const nex=(ex||[]).filter(x=>new Date(x.starts_at).getTime()>now0).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at))[0];
+  const milU=(appc&&appc.military_url)||'https://militaryedu.tanta.edu.eg/Register.aspx?seo_visit=1',milN=(appc&&appc.military_notice)||'';
   let h=`<div class="hero"><h2>مرحبًا، ${esc(d.name||'')}</h2>
       <p>${esc(d.level||'الفرقة الأولى')} · الفصل الدراسي الأول 2026/2027</p>
       <div class="chips">
@@ -191,7 +192,8 @@ async function student(){
         ${nex?`<span class="chip">📝 أقرب امتحان: ${fmt(nex.starts_at)}</span>`:''}
         <span class="chip">🎓 بوابة برنامج CHTMP</span>
       </div></div>
-    <nav class="tiles">
+${milN?`<a href="${milU}" target="_blank" rel="noopener" style="display:block;margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:#0f6b5c;color:#fff;text-decoration:none;font-size:.88em"><b style="display:block;margin-bottom:2px">🎖️ دورة تربية عسكرية جديدة</b><span style="opacity:.92">${esc(milN)}</span><span style="display:block;margin-top:6px;font-size:.85em;text-decoration:underline">اضغط للتسجيل</span></a>`:''}
+        <nav class="tiles">
       <button class="on" data-t="h"><span class="ic">🏠</span>الرئيسية</button>
       <button data-t="c"><span class="ic">📚</span>مقرراتي</button>
       <button data-t="s"><span class="ic">🗓️</span>الجدول</button>
@@ -201,7 +203,7 @@ async function student(){
       <button data-t="st"><span class="ic">⚙️</span>الإعدادات</button>
       <button data-t="adv"><span class="ic">🧑‍🏫</span>المرشد الأكاديمي</button>
       <button data-t="fin"><span class="ic">💳</span>الماليات</button>
-      <button data-t="mil"><span class="ic">🎖️</span>التربية العسكرية</button>
+      <button data-t="mil" style="position:relative"><span class="ic">🎖️</span>التربية العسكرية${milN?'<span style="position:absolute;top:7px;left:9px;width:9px;height:9px;border-radius:50%;background:#d33"></span>':''}</button>
     </nav><div id="tab"></div>`;
   app.innerHTML=h;
   const A=()=>{ $('#tab').innerHTML=d.courses.map(co=>{
