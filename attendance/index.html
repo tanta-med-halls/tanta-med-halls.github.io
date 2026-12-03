@@ -175,7 +175,7 @@ const _IC={
 function ic(n,sz){sz=sz||22;return `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true">${_IC[n]||''}</svg>`}
 
 // ---- language: English (default) / Arabic ----
-const BUILD='20261203-2030';
+const BUILD='20261203-2100';
 const LG=()=>{try{return localStorage.lang==='ar'?'ar':'en'}catch(e){return 'en'}};
 const LOC=()=>LG()==='ar'?'ar-EG':'en-GB';
 const LVL={'الفرقة الأولى':'Level 1','الفرقة الثانية':'Level 2','الفرقة الثالثة':'Level 3','الفرقة الرابعة':'Level 4','الفرقة الخامسة':'Level 5','الفرقة السادسة':'Level 6'};
@@ -621,9 +621,15 @@ async function staff(){
     tick();
     $('#cl').onclick=async()=>{stop=true;await rpc('admin_set_status',{p_id:id,p_status:'closed'},T);S()};
     $('#bk').onclick=()=>{stop=true;S()};
-    $('#att').onclick=async()=>{stop=true;const a=await rpc('admin_attendees',{p_id:id},T);
-      $('#tab').innerHTML=`<div class="card"><button id="bk2" class="sec">Back</button><table>${a.map(x=>`<tr><td>${esc(x.name)}</td><td><input type="checkbox" data-e="${esc(x.email)}" ${x.present?'checked':''} style="width:auto"></td></tr>`).join('')}</table></div>`;
-      document.querySelectorAll('[data-e]').forEach(c=>c.onchange=()=>rpc('admin_mark',{p_id:id,p_email:c.dataset.e,p_present:c.checked},T));$('#bk2').onclick=()=>live(id)}};
+    $('#att').onclick=async()=>{stop=true;let a=await rpc('admin_attendees',{p_id:id},T);const s0=list.find(x=>String(x.id)===String(id))||{};
+      const draw=(flt)=>{const rows=a.filter(x=>flt==='all'||(flt==='p'?x.present:!x.present));const np=a.filter(x=>x.present).length;
+        $('#sheet').innerHTML=`<p class="muted" style="font-size:.85em;margin:0 0 8px">Present <b>${np}</b> · Absent <b>${a.length-np}</b> · Total <b>${a.length}</b></p><div class="seg" id="sf">${[['all','All'],['p','Present'],['a','Absent']].map(f=>`<button data-f="${f[0]}" class="${f[0]===flt?'on':''}">${f[1]}</button>`).join('')}</div><div style="overflow-x:auto"><table><tr><th>Seat</th><th>Name</th><th>Status</th><th>Tick</th></tr>${rows.map(x=>`<tr><td>${esc(x.seat||'')}</td><td>${esc(x.name)}</td><td>${x.present?'<b>Present</b>':'<span class="muted">Absent</span>'}</td><td><input type="checkbox" data-e="${esc(x.email)}" ${x.present?'checked':''} style="width:auto"></td></tr>`).join('')}</table></div>`;
+        document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>draw(b.dataset.f));
+        document.querySelectorAll('[data-e]').forEach(c=>c.onchange=async()=>{await rpc('admin_mark',{p_id:id,p_email:c.dataset.e,p_present:c.checked},T);a=await rpc('admin_attendees',{p_id:id},T);draw(flt)})};
+      const fname=()=>('attendance-'+(s0.title||'lecture')).replace(/[^A-Za-z0-9]+/g,'-').slice(0,50)+'.csv';
+      $('#tab').innerHTML=`<div class="card"><button id="bk2" class="sec">Back</button><h4 style="margin:8px 0 2px">Attendance list</h4><p class="muted" style="font-size:.8em;margin:0 0 8px">${esc(s0.title||'')}${s0.starts_at?' · '+fmt(s0.starts_at):''}</p><button id="scsv" class="sec">Export CSV (present and absent)</button><div id="sheet"></div></div>`;
+      $('#scsv').onclick=()=>{const head=['seat','name','email','status'];const lines=a.map(x=>[`"${String(x.seat||'').replace(/"/g,'""')}"`,`"${String(x.name||'').replace(/"/g,'""')}"`,x.email,x.present?'present':'absent'].join(','));const t=head.join(',')+'\n'+lines.join('\n');const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));l.download=fname();l.click()};
+      $('#bk2').onclick=()=>live(id);draw('all')}};
 
   const EDIT=(s2)=>{
     const toLocal=v=>{if(!v)return '';const d=new Date(v);const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,16)};
@@ -713,9 +719,11 @@ async function staff(){
     <div class="card"><h4>Possible cheating indicators</h4>${flagHtml}<p class="muted" style="font-size:.8em">${fl.unbound??0} Student has not linked a phone yet (linked on first sign-in).</p></div>`;
     $('#sv').onclick=async()=>{await rpc('admin_set_limits',{p_limit:+$('#lm').value,p_warn:+$('#wm').value},T);R()};
     document.querySelectorAll('[data-rd]').forEach(b=>b.onclick=async()=>{if(!confirm('Unlink phone '+b.dataset.rd+'?'))return;await rpc('admin_reset_device',{p_email:b.dataset.rd},T);R()});
-    $('#csv').onclick=()=>{const head=['name','email','device'].concat(cs.map(c=>c.name+' attended'),cs.map(c=>c.name+' held'));
-      const lines=r.rows.map(x=>{const p=x.per||{};return [`"${x.name.replace(/"/g,'""')}"`,x.email,(x.device||{}).id||''].concat(cs.map(c=>(p[c.id]||{a:0}).a),cs.map(c=>(p[c.id]||{h:0}).h)).join(',')});
-      const t=head.join(',')+'\n'+lines.join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='attendance.csv';a.click()}};
+    $('#csv').onclick=()=>{const head=['name','email','device'].concat(cs.map(c=>c.name+' attended'),cs.map(c=>c.name+' held'),cs.map(c=>c.name+' absent'),cs.map(c=>c.name+' absence %'),cs.map(c=>c.name+' status'));
+      const pct=(p,c)=>{const q=p[c.id]||{h:0,a:0};return q.h?Math.round((q.h-q.a)*1000/q.h)/10:''};
+      const stat=(p,c)=>{const q=p[c.id]||{h:0,a:0};if(!q.h)return '';const v=pct(p,c);return v>=r.limit?'Deprived':v>=r.warn?'Warning':'OK'};
+      const lines=r.rows.map(x=>{const p=x.per||{};return [`"${x.name.replace(/"/g,'""')}"`,x.email,(x.device||{}).id||''].concat(cs.map(c=>(p[c.id]||{a:0}).a),cs.map(c=>(p[c.id]||{h:0}).h),cs.map(c=>{const q=p[c.id]||{h:0,a:0};return q.h?q.h-q.a:''}),cs.map(c=>pct(p,c)),cs.map(c=>stat(p,c))).join(',')});
+      const t=head.join(',')+'\n'+lines.join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='attendance-report.csv';a.click()}};
   const G2=async()=>{
     const [cfg,regs,chs]=await Promise.all([rpc('admin_semester',{},T),rpc('admin_registrations',{},T),rpc('admin_course_hours',{},T)]);
     const ST={pending:'Under review',approved:'Approved',rejected:'Rejected'};
@@ -864,8 +872,9 @@ async function docArea(c){
     tick();
     $('#dcl').onclick=async()=>{stop=true;try{await rpc('doctor_set_status',Object.assign(P(),{p_id:id,p_status:'closed'}))}catch(e){}list()};
     $('#dbk').onclick=()=>{stop=true;list()};
-    $('#datt').onclick=async()=>{stop=true;try{const a=await rpc('doctor_attendees',Object.assign(P(),{p_id:id}));
-      app.innerHTML=`<div class="card"><button id="db2" class="sec">Back</button><p class="muted" style="font-size:.8em">View only. Only the administrator can edit attendance.</p><table>${a.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.present?'<b>Present</b>':'<span class="muted">Absent</span>'}</td></tr>`).join('')}</table></div>`;
+    $('#datt').onclick=async()=>{stop=true;try{const a=await rpc('doctor_attendees',Object.assign(P(),{p_id:id}));const np=a.filter(x=>x.present).length;
+      app.innerHTML=`<div class="card"><button id="db2" class="sec">Back</button><p class="muted" style="font-size:.8em">View only. Only the administrator can edit attendance.</p><p class="muted" style="font-size:.85em">Present <b>${np}</b> · Absent <b>${a.length-np}</b> · Total <b>${a.length}</b></p><button id="dcsv" class="sec">Export CSV (present and absent)</button><div style="overflow-x:auto"><table><tr><th>Seat</th><th>Name</th><th>Status</th></tr>${a.map(x=>`<tr><td>${esc(x.seat||'')}</td><td>${esc(x.name)}</td><td>${x.present?'<b>Present</b>':'<span class="muted">Absent</span>'}</td></tr>`).join('')}</table></div></div>`;
+      $('#dcsv').onclick=()=>{const head=['seat','name','email','status'];const lines=a.map(x=>[`"${String(x.seat||'').replace(/"/g,'""')}"`,`"${String(x.name||'').replace(/"/g,'""')}"`,x.email,x.present?'present':'absent'].join(','));const t=head.join(',')+'\n'+lines.join('\n');const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));l.download='attendance-doctor.csv';l.click()};
       $('#db2').onclick=()=>dqlive(id)}catch(e){fail(e)}};
   };
   const list=async()=>{try{const rows=await rpc('doctor_sessions',P());
