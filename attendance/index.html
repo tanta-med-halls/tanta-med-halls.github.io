@@ -175,7 +175,7 @@ const _IC={
 function ic(n,sz){sz=sz||22;return `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true">${_IC[n]||''}</svg>`}
 
 // ---- language: English (default) / Arabic ----
-const BUILD='20261203-1810';
+const BUILD='20261203-1820';
 const LG=()=>{try{return localStorage.lang==='ar'?'ar':'en'}catch(e){return 'en'}};
 const LOC=()=>LG()==='ar'?'ar-EG':'en-GB';
 const LVL={'الفرقة الأولى':'Level 1','الفرقة الثانية':'Level 2','الفرقة الثالثة':'Level 3','الفرقة الرابعة':'Level 4','الفرقة الخامسة':'Level 5','الفرقة السادسة':'Level 6'};
@@ -587,7 +587,7 @@ async function staff(){
   let LV=Math.min(5,Math.max(0,+(localStorage.staffLevel===undefined?1:localStorage.staffLevel)));
   const crsL=()=>LV===0?crs:crs.filter(c=>+(c.level||1)===LV);
   const listL=()=>LV===0?list:list.filter(x=>+(x.level||1)===LV);
-  app.innerHTML=`<div class="card" style="padding:8px 10px"><div class="muted" style="font-size:.78em;margin-bottom:6px">Year</div><div class="seg" id="lvb">${[0,1,2,3,4,5].map(n=>`<button data-lv="${n}" class="${n===LV?'on':''}">${n?'Year '+n:'All years'}</button>`).join('')}</div></div><div class="tabs"><button class="on" data-t="s">Lectures</button><button data-t="r">Report</button><button data-t="g">Registration</button><button data-t="n">Content</button><button data-t="pr">Profile</button><button data-t="se">Settings</button><button data-t="st">Staff</button><button class="sec" id="out">Logout</button></div><div id="tab"></div>`;
+  app.innerHTML=`<div class="card" style="padding:8px 10px"><div class="muted" style="font-size:.78em;margin-bottom:6px">Year</div><div class="seg" id="lvb">${[0,1,2,3,4,5].map(n=>`<button data-lv="${n}" class="${n===LV?'on':''}">${n?'Year '+n:'All years'}</button>`).join('')}</div></div><div class="tabs"><button class="on" data-t="s">Lectures</button><button data-t="r">Report</button><button data-t="g">Registration</button><button data-t="n">Content</button><button data-t="pr">Profile</button><button data-t="se">Settings</button><button data-t="st">Staff</button><button data-t="su">Students</button><button class="sec" id="out">Logout</button></div><div id="tab"></div>`;
   document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{LV=+b.dataset.lv;try{localStorage.staffLevel=LV}catch(e){}staff()});
   const nowLocal=()=>{const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
   const S=async()=>{list=await rpc('admin_sessions',{},T);
@@ -779,9 +779,40 @@ async function staff(){
           $('#tab').prepend(t)}
         catch(e){const s=String(e.message||e);$('#dm2').textContent=s.includes('email_exists')?'This email is already added':s.includes('bad_email')?'Enter a valid university email':s}};
     }};
+  const SU=async()=>{const res=await rpc('admin_students',{},T);const rows=res.students||[];const own=!!res.owner;
+    let q='';
+    const draw=()=>{const k=q.trim().toLowerCase();
+      const fl=rows.filter(x=>!k||((x.name||'')+' '+x.email+' '+(x.seat||'')+' '+(x.level||'')).toLowerCase().includes(k));
+      const pill=(txt,cls)=>`<span class="pill ${cls||''}">${esc(txt)}</span>`;
+      $('#slist').innerHTML=fl.length?fl.map(x=>`<div class="regrow" style="display:block">
+        <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><b>${esc(x.name||'')}</b>
+        <div class="muted" style="font-size:.72em;direction:ltr;text-align:right">${esc(x.email)}</div>
+        <div class="muted" style="font-size:.75em">${esc(x.level||'')}${x.seat?' · Seat '+esc(x.seat):''}</div></div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+        ${x.has_pin?pill('PIN set'):pill('No PIN yet','warnp')}
+        ${x.device?pill('Phone linked'):pill('No phone','warnp')}
+        ${x.locked?pill('Locked','warnp'):''}</div></div>
+        ${own?`<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+          <button class="sec" data-rp="${esc(x.email)}" style="width:auto;font-size:.75em;padding:6px 10px">Reset PIN</button>
+          <button class="sec" data-ud="${esc(x.email)}" style="width:auto;font-size:.75em;padding:6px 10px">Unlink phone</button></div>`:''}
+      </div>`).join(''):'<p class="muted">No student matches this search.</p>';
+      document.querySelectorAll('[data-rp]').forEach(b=>b.onclick=async()=>{
+        if(!confirm('Reset the PIN for '+b.dataset.rp+'? They will choose a new PIN on next sign-in.'))return;
+        await rpc('admin_reset_student_pin',{p_email:b.dataset.rp},T);const r=rows.find(x=>x.email===b.dataset.rp);if(r){r.has_pin=false;r.locked=false}draw()});
+      document.querySelectorAll('[data-ud]').forEach(b=>b.onclick=async()=>{
+        if(!confirm('Unlink the phone from '+b.dataset.ud+'? Their next sign-in links the phone they use.'))return;
+        await rpc('admin_unlink_student_device',{p_email:b.dataset.ud},T);const r=rows.find(x=>x.email===b.dataset.ud);if(r){r.device=null}draw()});
+    };
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 4px">Student accounts</h4>
+      <p class="muted" style="font-size:.82em;margin:0 0 10px">${own?'Search a student, then reset their PIN or unlink the phone they signed in from.':'Only the main administrator can reset PINs or unlink phones.'}</p>
+      <input id="sq" placeholder="Search name, email or seat number" style="margin-bottom:6px">
+      <div class="muted" style="font-size:.78em" id="scount">${rows.length} students</div></div><div id="slist"></div>`;
+    $('#sq').oninput=()=>{q=$('#sq').value;draw()};
+    draw();
+  };
   const FAIL=e=>{$('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 8px">This screen could not load</h4><p class="muted" style="font-size:.85em">${esc(String((e&&e.message)||e||'Unknown error'))}</p><button id="rl2">Reload the page</button></div>`;const b2=$('#rl2');if(b2)b2.onclick=()=>location.reload()};
   const safe=fn=>async()=>{try{await fn()}catch(e){FAIL(e)}};
-  safe(S)();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');safe(b.dataset.t==='s'?S:b.dataset.t==='g'?G2:b.dataset.t==='n'?N2:b.dataset.t==='pr'?ME:b.dataset.t==='se'?SET:b.dataset.t==='st'?ST2:R)()});
+  safe(S)();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');safe(b.dataset.t==='s'?S:b.dataset.t==='g'?G2:b.dataset.t==='n'?N2:b.dataset.t==='pr'?ME:b.dataset.t==='se'?SET:b.dataset.t==='st'?ST2:b.dataset.t==='su'?SU:R)()});
   $('#out').onclick=()=>{adminTok=null;staff()}}
 try{fetch('build.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(!v||v===BUILD)return;let seen='';try{seen=localStorage.seenBuild||''}catch(e){}if(seen===v)return;try{localStorage.seenBuild=v}catch(e){}location.replace(location.pathname+'?b='+encodeURIComponent(v)+location.hash)}).catch(()=>{})}catch(e){}
 async function docArea(c){
