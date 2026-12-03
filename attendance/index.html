@@ -175,7 +175,7 @@ const _IC={
 function ic(n,sz){sz=sz||22;return `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true">${_IC[n]||''}</svg>`}
 
 // ---- language: English (default) / Arabic ----
-const BUILD='20261203-1730';
+const BUILD='20261203-1740';
 const LG=()=>{try{return localStorage.lang==='ar'?'ar':'en'}catch(e){return 'en'}};
 const LOC=()=>LG()==='ar'?'ar-EG':'en-GB';
 const LVL={'الفرقة الأولى':'Level 1','الفرقة الثانية':'Level 2','الفرقة الثالثة':'Level 3','الفرقة الرابعة':'Level 4','الفرقة الخامسة':'Level 5','الفرقة السادسة':'Level 6'};
@@ -780,7 +780,9 @@ try{fetch('build.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():''
 async function docArea(c){
   const P=()=>({p_email:c.email,p_pin:c.pin,p_device:devId()});
   const out=()=>{try{sessionStorage.removeItem('docCred')}catch(e){}adminTok=null;location.hash='#/staff';location.reload()};
-  const fail=e=>{app.innerHTML=`<div class="card"><h4 style="margin:0 0 8px">This screen could not load</h4><p class="muted" style="font-size:.85em">${esc(String((e&&e.message)||e||''))}</p><button id="rl3">Reload</button></div>`;const b=$('#rl3');if(b)b.onclick=()=>location.reload()};
+  const fail=e=>{const m=String((e&&e.message)||e||'');
+    if(/not_found|not_activated|other_device|bad_pin|forbidden/.test(m)){try{sessionStorage.removeItem('docCred')}catch(x){}staff();return}
+    app.innerHTML=`<div class="card"><h4 style="margin:0 0 8px">This screen could not load</h4><p class="muted" style="font-size:.85em">${esc(String((e&&e.message)||e||''))}</p><button id="rl3">Reload</button></div>`;const b=$('#rl3');if(b)b.onclick=()=>location.reload()};
   const dqlive=async(id)=>{
     await rpc('doctor_set_status',Object.assign(P(),{p_id:id,p_status:'open'}));
     app.innerHTML=`<div class="card"><div id="qr"></div><div class="big" id="cd"></div><div class="muted" style="text-align:center">The QR code refreshes every 30 seconds. Show it on screen for students to scan.</div><div class="ok big" id="cnt"></div><button id="datt" class="sec">Attendance list</button><button id="dcl" class="red">Close QR</button><button id="dbk" class="sec">Back</button></div>`;
