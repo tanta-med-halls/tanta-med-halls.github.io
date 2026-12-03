@@ -178,7 +178,7 @@ function loginView(msg,after){
 async function student(){
   const c=cred();if(!c)return loginView('',student);
   $('#who').textContent='';
-  let d,ss,ex=[];try{[d,ss,ex]=await Promise.all([rpc('student_dashboard',{p_email:c.e,p_pin:c.p}),rpc('student_sessions',{p_email:c.e,p_pin:c.p}),rpc('student_exams',{}).catch(()=>[])])}catch(x){localStorage.removeItem('cred');return loginView(em(x.message),student)}
+  let d,ss,ex=[],nws=[],app={};try{[d,ss,ex,nws,app]=await Promise.all([rpc('student_dashboard',{p_email:c.e,p_pin:c.p}),rpc('student_sessions',{p_email:c.e,p_pin:c.p}),rpc('student_exams',{}).catch(()=>[]),rpc('student_news',{}).catch(()=>[]),rpc('student_app',{}).catch(()=>({}))])}catch(x){localStorage.removeItem('cred');return loginView(em(x.message),student)}
   $('#who').textContent=d.name;const meb=$('#me');if(meb)meb.onclick=()=>openDrawer(d);
   let wIdx=-1;
   const now0=Date.now();
@@ -199,6 +199,9 @@ async function student(){
       <button data-t="g"><span class="ic">✅</span>التسجيل</button>
       <button data-t="p"><span class="ic">👤</span>الملف الشخصي</button>
       <button data-t="st"><span class="ic">⚙️</span>الإعدادات</button>
+      <button data-t="adv"><span class="ic">🧑‍🏫</span>المرشد الأكاديمي</button>
+      <button data-t="fin"><span class="ic">💳</span>الماليات</button>
+      <button data-t="mil"><span class="ic">🎖️</span>التربية العسكرية</button>
     </nav><div id="tab"></div>`;
   app.innerHTML=h;
   const A=()=>{ $('#tab').innerHTML=d.courses.map(co=>{
@@ -279,7 +282,10 @@ async function student(){
       ${evAll.map(e=>{const dt=new Date(e.at);return `<div class="ev"><div class="evdate">${dt.toLocaleDateString('ar-EG',{day:'numeric',timeZone:'Africa/Cairo'})}<small>${dt.toLocaleDateString('ar-EG',{month:'short',timeZone:'Africa/Cairo'})}</small></div>
         <div class="evbody"><b>${esc(e.title)}</b><span>${e.t==='exam'?'امتحان':'محاضرة'} · ${fmt(e.at)}</span></div>
         <span class="pill ${e.t==='exam'?'warnp':''}">${e.t==='exam'?'امتحان':'محاضرة'}</span></div>`}).join('')}</div>`:'';
-    $('#tab').innerHTML=evCard+`<div class="card next"><div class="muted">المحاضرة القادمة</div>
+    const newsCard=(nws&&nws.length)?`<div class="card"><h4 style="margin:0 0 8px">أخبار وإنجازات الكلية</h4>
+      ${nws.map(n=>`<div class="ev"><div class="evdate">${new Date(n.published_at).toLocaleDateString('ar-EG',{day:'numeric',timeZone:'Africa/Cairo'})}<small>${new Date(n.published_at).toLocaleDateString('ar-EG',{month:'short',timeZone:'Africa/Cairo'})}</small></div>
+        <div class="evbody"><b>${esc(n.title)}</b>${n.body?`<span>${esc(n.body)}</span>`:''}</div></div>${n.image?`<img src="${n.image}" alt="" style="width:100%;border-radius:10px;margin:6px 0 10px">`:''}`).join('')}</div>`:'';
+    $('#tab').innerHTML=newsCard+evCard+`<div class="card next"><div class="muted">المحاضرة القادمة</div>
       ${nx?`<h3>${esc(nx.title)}</h3><div class="muted">${esc(nx.course)} · ${fmt(nx.starts_at)}</div><div class="muted">${esc(nx.place||'')}</div>
         <div class="cd" id="cd">-<small>المتبقي على بداية المحاضرة</small></div>`:'<p class="muted">لا توجد محاضرات قادمة مسجلة.</p>'}</div>
       <div class="card"><h4 style="margin:0 0 10px">غيابك في كل مادة</h4><div class="rings">${d.courses.map(ring).join('')}</div>
@@ -360,11 +366,29 @@ async function student(){
     paint();
   };
 
+  const ADV=()=>{clearInterval(window.__cd);
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">المرشد الأكاديمي</h4>
+      <p class="muted" style="font-size:.85em;margin:0 0 8px">هذه الخانة مخصصة لبيانات المرشد الأكاديمي: الاسم ووسيلة التواصل وساعات المكتب، وتُضاف عند اعتماد الكلية لها.</p>
+      <div class="dwrow"><span>اسم المرشد</span><b>قريبًا</b></div>
+      <div class="dwrow"><span>وسيلة التواصل</span><b>قريبًا</b></div>
+      <div class="dwrow"><span>ساعات المكتب</span><b>قريبًا</b></div></div>`};
+  const FIN=()=>{clearInterval(window.__cd);
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">الماليات والأقساط</h4>
+      <p class="muted" style="font-size:.85em;margin:0 0 8px">ستعرض هذه الخانة الأقساط المستحقة والمدفوعة والمتبقية، وتُضاف بعد ربطها بمصدر رسمي من الكلية.</p>
+      <div class="dwrow"><span>إجمالي الأقساط</span><b>قريبًا</b></div>
+      <div class="dwrow"><span>المدفوع</span><b>قريبًا</b></div>
+      <div class="dwrow"><span>المتبقي</span><b>قريبًا</b></div></div>`};
+  const MIL=()=>{clearInterval(window.__cd);
+    const u=(app&&app.military_url)||'',nt=(app&&app.military_notice)||'';
+    $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">التربية العسكرية</h4>
+      ${nt?`<div class="warn" style="font-size:.85em">${esc(nt)}</div>`:'<p class="muted" style="font-size:.85em;margin:0 0 8px">لا توجد دورات معلنة حاليًا.</p>'}
+      ${u?`<button id="milgo" style="margin-top:10px">فتح موقع التربية العسكرية</button>`:'<p class="muted" style="font-size:.8em;margin:8px 0 0">سيُضاف رابط الموقع من صفحة الإدارة.</p>'}</div>`;
+    if(u&&$('#milgo'))$('#milgo').onclick=()=>window.open(u,'_blank')};
   H();document.querySelectorAll('.tiles [data-t]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.t;
     if(k==='p'||k==='st'){openDrawer(d);return}
     document.querySelectorAll('.tiles [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-    clearInterval(window.__cd);k==='h'?H():k==='c'?C():k==='x'?X():k==='g'?G():S()});
+    clearInterval(window.__cd);k==='h'?H():k==='c'?C():k==='x'?X():k==='g'?G():k==='adv'?ADV():k==='fin'?FIN():k==='mil'?MIL():S()});
   if($('#out'))$('#out').onclick=()=>{localStorage.removeItem('cred');location.hash='';student()}}
 async function scan(q){
   const p=new URLSearchParams(q),sid=p.get('s'),code=p.get('c');
@@ -461,7 +485,7 @@ async function staff(){
     $('#go').onclick=async()=>{const r=await fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('#e').value.trim(),password:$('#p').value})});const j=await r.json();
       if(!j.access_token){$('#m').textContent='بيانات الدخول غير صحيحة';return}adminTok=j.access_token;try{await rpc('admin_sessions',{},adminTok);staff()}catch(x){adminTok=null;$('#m').textContent='هذا الحساب غير مصرَّح له بالدخول'}};return}
   const T=adminTok;let list=await rpc('admin_sessions',{},T);let crs=await rpc('admin_courses',{},T);
-  app.innerHTML=`<div class="tabs"><button class="on" data-t="s">المحاضرات</button><button data-t="r">التقرير</button><button data-t="g">التسجيل</button><button class="sec" id="out">خروج</button></div><div id="tab"></div>`;
+  app.innerHTML=`<div class="tabs"><button class="on" data-t="s">المحاضرات</button><button data-t="r">التقرير</button><button data-t="g">التسجيل</button><button data-t="n">المحتوى</button><button class="sec" id="out">خروج</button></div><div id="tab"></div>`;
   const nowLocal=()=>{const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
   const S=async()=>{list=await rpc('admin_sessions',{},T);
     $('#tab').innerHTML=`<div class="card"><h4>محاضرة جديدة</h4><select id="c">${crs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><input id="t" placeholder="العنوان (مثال: Genetics L.8 - ...)"><div class="row"><select id="k"><option value="lecture">محاضرة</option><option value="lab">Lab</option><option value="media">Media</option><option value="sg">Small group</option></select><input id="pl" placeholder="المكان"></div><div class="row"><input id="s" type="datetime-local" value="${nowLocal()}"><input id="n" type="datetime-local"></div><button id="add">إضافة</button></div>
@@ -541,7 +565,29 @@ async function staff(){
     $('#svh').onclick=async()=>{await Promise.all([...document.querySelectorAll('[data-h]')].map(i=>rpc('admin_set_course_hours',{p_id:+i.dataset.h,p_hours:+i.value},T)));G2()};
     document.querySelectorAll('[data-rj]').forEach(b=>b.onclick=async()=>{const n=prompt('سبب الرفض (اختياري)')||'';await rpc('admin_decide_registration',{p_id:b.dataset.rj,p_approve:false,p_note:n},T);G2()});
   };
-  S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():b.dataset.t==='g'?G2():R()});
+  const N2=async()=>{
+    const [nws,app2]=await Promise.all([rpc('admin_news',{},T),rpc('student_app',{})]);
+    $('#tab').innerHTML=`
+      <div class="card"><h4 style="margin:0 0 8px">إضافة خبر أو إنجاز</h4>
+        <input id="nt" placeholder="العنوان"><textarea id="nb" placeholder="النص (اختياري)" style="width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></textarea>
+        <input id="ni" placeholder="رابط صورة (اختياري)">
+        <button id="nadd">نشر الخبر</button>
+        <p class="muted" style="font-size:.75em;margin:8px 0 0">يظهر الخبر في الرئيسية داخل قسم "أخبار وإنجازات الكلية".</p></div>
+      <div class="card"><h4 style="margin:0 0 8px">الأخبار المنشورة (${nws.length})</h4>
+        ${nws.length?nws.map(n=>`<div class="regrow" style="display:block"><b>${esc(n.title)}</b>
+          <div class="muted" style="font-size:.75em">${fmt(n.published_at)}</div>
+          ${n.body?`<div class="muted" style="font-size:.78em">${esc(n.body)}</div>`:''}
+          <button class="sec" data-nd="${n.id}" style="font-size:.75em;padding:5px 9px;margin-top:6px">حذف</button></div>`).join(''):'<p class="muted">لا توجد أخبار بعد.</p>'}</div>
+      <div class="card"><h4 style="margin:0 0 8px">التربية العسكرية</h4>
+        <input id="mu" placeholder="رابط موقع التربية العسكرية" value="${esc(app2.military_url||'')}">
+        <input id="mn2" placeholder="إعلان يظهر على الخانة (مثال: تم فتح دورة جديدة)" value="${esc(app2.military_notice||'')}">
+        <button id="msave">حفظ</button></div>`;
+    $('#nadd').onclick=async()=>{const t=$('#nt').value.trim();if(!t)return;
+      await rpc('admin_add_news',{p_title:t,p_body:$('#nb').value.trim()||null,p_image:$('#ni').value.trim()||null},T);N2()};
+    document.querySelectorAll('[data-nd]').forEach(b=>b.onclick=async()=>{await rpc('admin_del_news',{p_id:b.dataset.nd},T);N2()});
+    $('#msave').onclick=async()=>{await rpc('admin_set_app',{p_military_url:$('#mu').value.trim(),p_military_notice:$('#mn2').value.trim()},T);N2()};
+  };
+  S();document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.dataset.t==='s'?S():b.dataset.t==='g'?G2():b.dataset.t==='n'?N2():R()});
   $('#out').onclick=()=>{adminTok=null;staff()}}
 function route(){const h=location.hash;if(h.startsWith('#/scan'))scan(h.split('?')[1]||'');else if(h.startsWith('#/staff'))staff();else student()}
 addEventListener('hashchange',route);route();
