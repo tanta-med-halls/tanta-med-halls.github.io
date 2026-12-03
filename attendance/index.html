@@ -178,7 +178,7 @@ function loginView(msg,after){
 async function student(){
   const c=cred();if(!c)return loginView('',student);
   $('#who').textContent='';
-  let d,ss,ex=[],nws=[],app={};try{[d,ss,ex,nws,app]=await Promise.all([rpc('student_dashboard',{p_email:c.e,p_pin:c.p}),rpc('student_sessions',{p_email:c.e,p_pin:c.p}),rpc('student_exams',{}).catch(()=>[]),rpc('student_news',{}).catch(()=>[]),rpc('student_app',{}).catch(()=>({}))])}catch(x){localStorage.removeItem('cred');return loginView(em(x.message),student)}
+  let d,ss,ex=[],nws=[],appc={};try{[d,ss,ex,nws,appc]=await Promise.all([rpc('student_dashboard',{p_email:c.e,p_pin:c.p}),rpc('student_sessions',{p_email:c.e,p_pin:c.p}),rpc('student_exams',{}).catch(()=>[]),rpc('student_news',{}).catch(()=>[]),rpc('student_app',{}).catch(()=>({}))])}catch(x){localStorage.removeItem('cred');return loginView(em(x.message),student)}
   $('#who').textContent=d.name;const meb=$('#me');if(meb)meb.onclick=()=>openDrawer(d);
   let wIdx=-1;
   const now0=Date.now();
@@ -379,7 +379,7 @@ async function student(){
       <div class="dwrow"><span>المدفوع</span><b>قريبًا</b></div>
       <div class="dwrow"><span>المتبقي</span><b>قريبًا</b></div></div>`};
   const MIL=()=>{clearInterval(window.__cd);
-    const u=(app&&app.military_url)||'',nt=(app&&app.military_notice)||'';
+    const u=(appc&&appc.military_url)||'',nt=(appc&&appc.military_notice)||'';
     $('#tab').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">التربية العسكرية</h4>
       ${nt?`<div class="warn" style="font-size:.85em">${esc(nt)}</div>`:'<p class="muted" style="font-size:.85em;margin:0 0 8px">لا توجد دورات معلنة حاليًا.</p>'}
       ${u?`<button id="milgo" style="margin-top:10px">فتح موقع التربية العسكرية</button>`:'<p class="muted" style="font-size:.8em;margin:8px 0 0">سيُضاف رابط الموقع من صفحة الإدارة.</p>'}</div>`;
