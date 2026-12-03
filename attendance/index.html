@@ -26,12 +26,12 @@ table{width:100%;border-collapse:collapse;font-size:.92em}td,th{padding:6px;bord
 <header><span>بوابة الطالب <small>نسخة تجريبية - Human Body</small></span><span id="who" class="muted" style="color:#fff"></span></header>
 <main id="app"></main>
 <script>
-const SB_URL="https://ocncsotmcvxxetsduihh.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9jbmNzb3RtY3Z4eGV0c2R1aWhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTYyNTEsImV4cCI6MjExMTgzMjI1MX0.FJb97Pg7ljWYjyKpulGYZFM5VgsepJdAsn0qFrSyqOo";
+const SB_URL="https://ocncsotmcvxxetsduihh.supabase.co",SB_KEY="sb_publishable_X23qOf3a-SObnqnFQfcWCw_-nam0QtL";
 const $=s=>document.querySelector(s);const app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let adminTok=null;
 async function rpc(fn,args={},tok){
-  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+(tok||SB_KEY),'Content-Type':'application/json'},body:JSON.stringify(args)});
+  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,...(tok?{Authorization:'Bearer '+tok}:{}),'Content-Type':'application/json'},body:JSON.stringify(args)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const m=(j.message||'error');throw new Error(m)}
   return j}
