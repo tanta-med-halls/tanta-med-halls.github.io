@@ -1,0 +1,50 @@
+name: Daily encrypted database backup
+
+on:
+  schedule:
+    - cron: '15 2 * * *'   # 04:15 Cairo time, every day
+  workflow_dispatch:        # allows a manual run from the Actions tab
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required secrets
+        id: chk
+        run: |
+          if [ -z "${{ secrets.SUPABASE_DB_URL }}" ] || [ -z "${{ secrets.BACKUP_PASSPHRASE }}" ]; then
+            echo "missing=1" >> "$GITHUB_OUTPUT"
+            echo "::notice::SUPABASE_DB_URL or BACKUP_PASSPHRASE not set - backup skipped."
+          fi
+
+      - name: Install PostgreSQL 17 client
+        if: steps.chk.outputs.missing != '1'
+        run: |
+          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/postgresql.gpg
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Dump database
+        if: steps.chk.outputs.missing != '1'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          pg_dump "$SUPABASE_DB_URL" --no-owner --no-privileges -f backup.sql
+          wc -c backup.sql
+
+      - name: Encrypt dump
+        if: steps.chk.outputs.missing != '1'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gpg --batch --yes --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 backup.sql
+          rm backup.sql
+
+      - name: Upload artifact (kept 30 days)
+        if: steps.chk.outputs.missing != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-db-backup-${{ github.run_number }}
+          path: backup.sql.gpg
+          retention-days: 30
