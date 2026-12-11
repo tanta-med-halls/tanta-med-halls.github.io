@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>تسجيل الحضور - بوابة CHTMP</title>
-<link rel="icon" href="logo.png">
+
 <style>
 :root{--g:#0a7a45;--g2:#009040;--bg:#f3f6f5;--card:#fff;--ink:#12241f;--mut:#5b6b66;--line:#e3ebe8;--chip:#e3ebe8;--r:#c0392b;--o:#d98a00}
 html[data-theme=dark]{--g:#12a05c;--bg:#0e1512;--card:#17211d;--ink:#e9f2ee;--mut:#9fb3ab;--line:#26332d;--chip:#22302a;--r:#ef6b5c;--o:#e0a13a}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}.mark{width:38px;height:38px;border-radius:9px;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.66em;flex:0 0 auto;letter-spacing:.3px}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:9px;position:sticky;top:0}
 header img{height:38px;width:auto}header b{display:block;font-size:.95em}header small{color:var(--mut);font-size:.72em}
 main{max-width:520px;margin:0 auto;padding:14px}
@@ -29,7 +29,7 @@ html[data-theme=dark] .ok{background:#12302a;color:#8fe3c4}html[data-theme=dark]
 </style>
 </head>
 <body>
-<header><img src="logo.png" alt="CHTMP"><div><b>بوابة طلاب CHTMP</b><small>تسجيل الحضور بالمحاضرة</small></div></header>
+<header><div class="mark">CHTMP</div><div><b>بوابة طلاب CHTMP</b><small>تسجيل الحضور بالمحاضرة</small></div></header>
 <main id="app"><div class="card"><div class="muted">جارٍ التحميل…</div></div></main>
 <div class="foot">برنامج الساعات المعتمدة · طب طنطا</div>
 <script>
