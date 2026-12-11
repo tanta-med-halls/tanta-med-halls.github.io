@@ -215,14 +215,15 @@ function session(){
       <div id="m"></div>
     </div>
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center"><h4 style="margin:0">الحاضرون (${rows.length})</h4>${RUN.roster?`<span class="pill">كشف المحاضرة: ${RUN.roster.length}</span>`:''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><h4 style="margin:0" id="cnt">الحاضرون (${rows.length})</h4>${RUN.roster?`<span class="pill">كشف المحاضرة: ${RUN.roster.length}</span>`:''}</div>
       <div class="lst" id="rl"></div>
       <button class="red" id="end" style="margin-top:10px">إنهاء الجلسة والتصدير</button>
     </div>`;
   const drawRows=()=>{
     const ks=Object.keys(RUN.rows).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
     $('#rl').innerHTML=ks.length?`<table>${ks.map(k=>`<tr><td style="direction:ltr;width:70px"><b>${esc(k)}</b></td><td>${esc(RUN.rows[k].name||'')}</td><td class="muted" style="width:60px">${fmtT(RUN.rows[k].at)}</td><td style="width:44px"><button class="sec" data-del="${esc(k)}" style="width:auto;padding:4px 8px;font-size:.75em">حذف</button></td></tr>`).join('')}</table>`:'<p class="muted">محدش سجّل لسه.</p>';
-    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{delete RUN.rows[b.dataset.del];LS.set('run',RUN);drawRows();document.querySelector('h4').textContent='الحاضرون ('+Object.keys(RUN.rows).length+')'});
+    const c=document.getElementById('cnt');if(c)c.textContent='الحاضرون ('+ks.length+')';
+    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{delete RUN.rows[b.dataset.del];LS.set('run',RUN);drawRows()});
   };
   drawRows();
   const seat=$('#seat');
