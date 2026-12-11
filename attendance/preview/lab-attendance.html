@@ -76,7 +76,7 @@ async function rpc(fn,args){
 const SESSION_PAGE=()=>location.origin.startsWith('http')?location.origin+location.pathname.replace(/lab-attendance\.html$/,'session.html'):'';
 
 let KEY=LS.get('key',''), CTX=LS.get('ctx',null), RUN=LS.get('run',null);
-let PICK=null;
+let PICK=null,PKGMODE=false;
 
 /* ---------- screens ---------- */
 function render(){
@@ -87,7 +87,7 @@ function render(){
 }
 
 function setup(msg){
-  const pkgMode=!!PICK;
+  const pkgMode=PKGMODE;
   app.innerHTML=`<div class="card">
     <h2>${pkgMode?'كود الحزمة':'تهيئة الجهاز (مرة واحدة)'}</h2>
     <p class="muted" style="margin:0 0 6px">${pkgMode?'الصق كود الحزمة اللي طلع من الموبايل، واضغط ابدأ.':'اكتب مفتاح الجهاز اللي طلعته من بوابة الإدارة. المفتاح بيتحفظ على الكمبيوتر، وبعد كده الصفحة بتفتح على قائمة المحاضرات على طول.'}</p>
@@ -98,7 +98,7 @@ function setup(msg){
   </div>
   <div class="card"><h4>النت مش متاح؟</h4>
     <p class="muted" style="margin:0">أول مرة بس محتاجة نت عشان تنزّل قائمة المحاضرات. لو الكمبيوتر مش متصل خالص، افتح الصفحة على موبايلك (اللي فيه نت)، اكتب المفتاح، اختار المحاضرة، واعمل «حزمة». خد الكود على الكمبيوتر من الفلاشة، والصقه هنا في «عندي كود حزمة».</p></div>`;
-  $('#pkg').onclick=()=>{PICK=pkgMode?null:'';render()};
+  $('#pkg').onclick=()=>{PKGMODE=!pkgMode;render()};
   $('#go').onclick=async()=>{
     const v=$('#inp').value.trim();
     if(!v){$('#m').innerHTML='<div class="bad">اكتب المفتاح أو الكود الأول.</div>';return}
@@ -303,7 +303,7 @@ function summary(){
   $('#cp').onclick=()=>{const t=$('#cd');t.select();try{navigator.clipboard.writeText(t.value);$('#cp').textContent='تم النسخ'}catch(e){document.execCommand('copy')}};
   $('#new').onclick=()=>{
     if(!confirm('بدء جلسة جديدة؟ السجل الحالي هيتشال من الجهاز — نزّله الأول لو لسه.'))return;
-    RUN=null;LS.del('run');PICK=null;render();
+    RUN=null;LS.del('run');PICK=null;PKGMODE=false;render();
   };
 }
 
