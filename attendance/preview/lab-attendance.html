@@ -209,6 +209,12 @@ function session(){
     ${qr?`<div class="card" style="text-align:center"><h4>أو يمسح الكود من موبايله</h4><div id="qr">${qr}</div>
       <p class="muted" style="font-size:.8em;margin:6px 0 0">يفتح صفحة المحاضرة ويكتب رقم جلوسه بس. محتاج نت على الموبايل.</p></div>`:''}
     <div class="card">
+      <h4>كمبيوتر تاني بدون نت؟</h4>
+      <p class="muted" style="margin:0 0 6px;font-size:.85em">انسخ كود الحزمة ده والصقه في «عندي كود حزمة» على الكمبيوتر التاني، وهيكمّل بنفس المحاضرة.</p>
+      <button class="sec" id="cpkg">انسخ كود الحزمة</button>
+      <div id="pkgm"></div>
+    </div>
+    <div class="card">
       <h3>تسجيل طالب</h3>
       <input id="seat" class="seat" inputmode="numeric" autocomplete="off" placeholder="رقم الجلوس">
       <button id="add">سجّل الحضور</button>
@@ -239,6 +245,11 @@ function session(){
     RUN.rows[k]={at:new Date().toISOString(),name:nm};LS.set('run',RUN);
     seat.value='';seat.focus();drawRows();
     if(nm)$('#m').innerHTML='<div class="ok">تم: '+esc(nm)+'</div>';
+  };
+  $('#cpkg').onclick=()=>{
+    const code=codeOf(payload());
+    try{navigator.clipboard.writeText(code);$('#pkgm').innerHTML='<div class="ok">تم نسخ كود الحزمة ('+code.length+' حرف). الصقه على الكمبيوتر التاني.</div>'}
+    catch(e){$('#pkgm').innerHTML='<div class="warn">انسخه من هنا: <span style="direction:ltr;word-break:break-all;font-size:.75em">'+esc(code)+'</span></div>'}
   };
   $('#add').onclick=add;
   seat.onkeydown=e=>{if(e.key==='Enter')add()};
