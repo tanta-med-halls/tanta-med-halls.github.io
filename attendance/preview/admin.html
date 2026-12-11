@@ -80,7 +80,7 @@ function login(m){
       TOK=j.access_token;
       await rpc('lab_devices_list',{},TOK);
       try{sessionStorage.adminTok=TOK}catch(e){}
-      shell();
+      TAB='dev';shell();
     }catch(e){
       TOK=null;$('#go').disabled=false;$('#go').textContent='دخول';
       $('#m').style.display='';$('#m').textContent=String(e.message||e)==='forbidden'?'الحساب ده مش إدارة':(e.message||'تعذّر الدخول');
@@ -91,10 +91,12 @@ function login(m){
 
 /* ---------- shell ---------- */
 function shell(){
-  $('#out').style.display='';
-  $('#out').onclick=()=>{TOK=null;try{sessionStorage.removeItem('adminTok')}catch(e){}login()};
-  app.innerHTML=`<div class="tabs"><button data-t="dev" class="${TAB==='dev'?'on':''}">الأجهزة</button><button data-t="imp" class="${TAB==='imp'?'on':''}">استيراد الحضور</button></div><div id="tab"></div>`;
+  if(!TOK)TAB='imp';
+  $('#out').style.display=TOK?'':'none';
+  $('#out').onclick=()=>{TOK=null;try{sessionStorage.removeItem('adminTok')}catch(e){}TAB='imp';shell()};
+  app.innerHTML=`<div class="tabs">${TOK?`<button data-t="dev" class="${TAB==='dev'?'on':''}">الأجهزة</button>`:''}<button data-t="imp" class="${TAB==='imp'?'on':''}">استيراد الحضور</button>${TOK?'':'<button class="sec" id="lg">دخول الإدارة</button>'}</div><div id="tab"></div>`;
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;shell()});
+  const lg=document.getElementById('lg');if(lg)lg.onclick=()=>login();
   TAB==='dev'?devices():importScreen();
 }
 
@@ -262,7 +264,8 @@ async function importScreen(){
 }
 
 /* ---------- boot ---------- */
-try{const t=sessionStorage.getItem('adminTok');if(t){TOK=t;shell()}else login()}catch(e){login()}
+try{const t=sessionStorage.getItem('adminTok');if(t){TOK=t;TAB='dev'}}catch(e){}
+shell();
 </script>
 </body>
 </html>
