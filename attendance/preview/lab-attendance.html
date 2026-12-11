@@ -124,9 +124,9 @@ function setup(msg){
 
 function lectures(msg){
   const L=(CTX.lectures||[]);
-  const byDay={};
-  L.forEach(x=>{const d=(x.starts_at||'').slice(0,10);(byDay[d]=byDay[d]||[]).push(x)});
-  const days=Object.keys(byDay).sort().reverse();
+  const today=new Date();today.setHours(0,0,0,0);
+  const up=L.filter(x=>new Date(x.starts_at)>=today).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+  const past=L.filter(x=>new Date(x.starts_at)<today).sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at));
   app.innerHTML=`<div class="card">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
         <div><b>${esc(CTX.device.label)}</b><div class="muted" style="font-size:.8em">${esc(CTX.doctor||CTX.device.doctor||'')}</div></div>
@@ -143,15 +143,22 @@ function lectures(msg){
   const draw=()=>{
     const q=($('#q').value||'').trim().toLowerCase();
     const out=[];
-    days.forEach(d=>{
-      const rows=byDay[d].filter(x=>!q||((x.title||'')+' '+(x.course||'')+' '+(x.place||'')).toLowerCase().includes(q));
+    const sect=(rows,label)=>{
       if(!rows.length)return;
-      out.push(`<div class="muted" style="margin:10px 0 2px;font-weight:700">${esc(new Date(d).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'}))}</div>`);
-      rows.forEach(x=>{
-        out.push(`<div class="lec"><div><b>${esc(x.title)}</b><span>${esc(x.course||'')} · ${fmtT(x.starts_at)}${x.place?' · '+esc(x.place):''}${x.status==='closed'?' · مقفولة':''}</span></div>
-          <button data-go="${esc(x.id)}">ابدأ</button></div>`);
+      out.push(`<div style="margin:12px 0 4px;font-weight:800;font-size:.9em;color:var(--g)">${label}</div>`);
+      const byDay={};
+      rows.forEach(x=>{const d=(x.starts_at||'').slice(0,10);(byDay[d]=byDay[d]||[]).push(x)});
+      Object.keys(byDay).forEach(d=>{
+        out.push(`<div class="muted" style="margin:8px 0 2px;font-weight:700">${esc(new Date(d).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'}))}</div>`);
+        byDay[d].forEach(x=>{
+          out.push(`<div class="lec"><div><b>${esc(x.title)}</b><span>${esc(x.course||'')} · ${fmtT(x.starts_at)}${x.place?' · '+esc(x.place):''}${x.status==='closed'?' · مقفولة':''}</span></div>
+            <button data-go="${esc(x.id)}">ابدأ</button></div>`);
+        });
       });
-    });
+    };
+    const f=rows=>rows.filter(x=>!q||((x.title||'')+' '+(x.course||'')+' '+(x.place||'')).toLowerCase().includes(q));
+    sect(f(up),'المحاضرات القادمة');
+    sect(f(past),'محاضرات سابقة');
     $('#lst').innerHTML=out.length?out.join(''):'<p class="muted">مفيش محاضرات مطابقة.</p>';
     document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
       const x=(CTX.lectures||[]).find(y=>y.id===b.dataset.go);if(!x)return;
