@@ -243,8 +243,9 @@ function session(){
   $('#add').onclick=add;
   seat.onkeydown=e=>{if(e.key==='Enter')add()};
   $('#end').onclick=()=>{
-    if(!confirm('إنهاء الجلسة؟ هتقدر تنزّل ملف الحضور بعد كده.'))return;
-    RUN.ended=true;LS.set('run',RUN);render();
+    $('#end').outerHTML='<div class="warn" style="text-align:center"><b>إنهاء الجلسة وتسجيل الأرقام دي؟</b><div class="row" style="margin-top:8px"><button class="red" id="endyes">أيوه، أنهِ</button><button class="sec" id="endno">رجوع</button></div></div>';
+    $('#endyes').onclick=()=>{RUN.ended=true;LS.set('run',RUN);render()};
+    $('#endno').onclick=()=>render();
   };
 }
 
