@@ -216,3 +216,53 @@ async function importScreen(){
   $('#pv').onclick=async()=>{
     const k=$('#key').value.trim();
     if(!k){$('#pvo').innerHTML='<div class="bad">اكتب مفتاح الجهاز الأول.</div>';return}
+    let p=parsePayload($('#pay').value);
+    if(p.error){$('#pvo').innerHTML='<div class="bad">'+esc(p.error)+'</div>';return}
+    if(p.csv){
+      const sid=$('#ses').value;
+      if(!sid){$('#pvo').innerHTML='<div class="bad">ملف CSV محتاج تختار المحاضرة.</div>';return}
+      const l=(CTX&&CTX.lectures||[]).find(x=>x.id===sid)||{};
+      p={format:'OCX1',v:1,mode:$('#demo').checked?'demo':'live',session:sid,guard:l.guard||'',rows:p.rows};
+    }
+    if(!p.session){$('#pvo').innerHTML='<div class="bad">الملف مش فيه محاضرة.</div>';return}
+    p.mode=$('#demo').checked?'demo':(p.mode||'live');
+    $('#pv').disabled=true;$('#pv').textContent='جارٍ التحقق…';
+    try{
+      const r=await rpc('lab_import_preview',{p_key:k,p_payload:p});
+      $('#pv').disabled=false;$('#pv').textContent='معاينة';
+      if(r.error){$('#pvo').innerHTML='<div class="bad">'+esc({bad_key:'المفتاح غلط',no_session:'المحاضرة مش موجودة',bad_guard:'الملف مش متولّد من الجهاز ده',bad_payload:'الملف تالف'}[r.error]||r.error)+'</div>';return}
+      window.__P=p;
+      const wm=r.will_mark||[],fl=r.flagged||[],cl=r.claims||[];
+      const ver=cl.filter(x=>x.verified).length;
+      $('#pvo').innerHTML=`<div class="card" style="border:1px solid var(--line);box-shadow:none">
+        <h4>${esc(r.session.title)}</h4>
+        <div class="muted">${esc(r.session.course||'')} · ${esc(fmt(r.session.starts_at))} · ${esc(r.session.place||'')}</div>
+        <div style="margin:8px 0"><span class="pill">كشف المحاضرة: ${r.class_size}</span> <span class="pill">هيتسجّل حاضر: ${wm.length}</span> <span class="pill">سكنوا من الموبايل: ${ver}</span> ${fl.length?`<span class="pill b">أرقام مش في الكشف: ${fl.length}</span>`:''}</div>
+        ${fl.length?`<div class="warn">أرقام جلوس مش في كشف المحاضرة (مش هتتسجل): <b style="direction:ltr;display:inline-block">${fl.map(x=>esc(x.seat)).join(' · ')}</b></div>`:''}
+        <div class="lst"><table><tr><th>رقم الجلوس</th><th>الاسم</th><th>المصدر</th></tr>
+        ${wm.map(x=>`<tr><td style="direction:ltr">${esc(x.seat)}</td><td>${esc(x.name)}</td><td class="muted">الكمبيوتر</td></tr>`).join('')}
+        ${cl.map(x=>`<tr><td style="direction:ltr">${esc(x.seat)}</td><td>${esc(x.name)}</td><td class="muted">${x.verified?'موبايل ✓':'موبايل (غير متحقق)'}</td></tr>`).join('')}
+        </table></div>
+        <div id="cmo"></div>
+        <button id="cm" style="margin-top:10px">${$('#demo').checked?'تنفيذ في وضع التجربة':'تنفيذ وكتابة الحضور'}</button>
+      </div>`;
+      $('#cm').onclick=async()=>{
+        $('#cm').disabled=true;$('#cm').textContent='جارٍ التنفيذ…';
+        try{
+          const c=await rpc('lab_import_commit',{p_key:k,p_payload:window.__P});
+          if(c.error){$('#cmo').innerHTML='<div class="bad">'+esc(c.error)+'</div>';$('#cm').disabled=false;$('#cm').textContent='تنفيذ';return}
+          $('#cmo').innerHTML=c.committed
+            ?`<div class="ok">تم تسجيل الحضور. اتكتب ${c.written} طالب في محاضرة «${esc(c.session.title)}».</div>`
+            :`<div class="ok">وضع التجربة: كل حاجة اتحققت، ومفيش أي حضور اتكتب في السجلات.</div>`;
+          $('#cm').style.display='none';
+        }catch(e){$('#cmo').innerHTML='<div class="bad">'+esc(e.message||'خطأ')+'</div>';$('#cm').disabled=false;$('#cm').textContent='تنفيذ';}
+      };
+    }catch(e){$('#pv').disabled=false;$('#pv').textContent='معاينة';$('#pvo').innerHTML='<div class="bad">'+esc(e.message||'خطأ')+'</div>'}
+  };
+}
+
+/* ---------- boot ---------- */
+try{const t=sessionStorage.getItem('adminTok');if(t){TOK=t;shell()}else login()}catch(e){login()}
+</script>
+</body>
+</html>
