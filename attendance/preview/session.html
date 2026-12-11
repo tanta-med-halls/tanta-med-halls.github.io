@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تسجيل الحضور - بوابة CHTMP</title>
+<link rel="icon" href="logo.png">
+<style>
+:root{--g:#0a7a45;--g2:#009040;--bg:#f3f6f5;--card:#fff;--ink:#12241f;--mut:#5b6b66;--line:#e3ebe8;--chip:#e3ebe8;--r:#c0392b;--o:#d98a00}
+html[data-theme=dark]{--g:#12a05c;--bg:#0e1512;--card:#17211d;--ink:#e9f2ee;--mut:#9fb3ab;--line:#26332d;--chip:#22302a;--r:#ef6b5c;--o:#e0a13a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:9px;position:sticky;top:0}
+header img{height:38px;width:auto}header b{display:block;font-size:.95em}header small{color:var(--mut);font-size:.72em}
+main{max-width:520px;margin:0 auto;padding:14px}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 4px;font-size:1.15em}h3{margin:0 0 8px;font-size:1em}
+.muted{color:var(--mut);font-size:.88em}
+input,button{font:inherit;padding:12px;border-radius:9px;border:1px solid var(--line);width:100%;margin:8px 0;background:var(--card);color:var(--ink)}
+input.seat{font-size:1.4em;font-weight:800;text-align:center;letter-spacing:3px;direction:ltr}
+button{background:var(--g);color:#fff;border:0;cursor:pointer;font-weight:700;font-size:1.05em}
+button[disabled]{opacity:.6}
+.ok{background:#e4f5ef;border:1px solid var(--g);color:#0b4d42;padding:14px;border-radius:9px;margin-top:10px;text-align:center}
+.bad{background:#fde8e6;border:1px solid var(--r);color:#8a1f14;padding:12px;border-radius:9px;margin-top:10px}
+html[data-theme=dark] .ok{background:#12302a;color:#8fe3c4}html[data-theme=dark] .bad{background:#3a1a16;color:#f3b3ab}
+.big{font-size:1.3em;font-weight:800}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{background:var(--chip);border-radius:20px;padding:3px 10px;font-size:.78em}
+.foot{text-align:center;color:var(--mut);font-size:.75em;margin:18px 0}
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt="CHTMP"><div><b>بوابة طلاب CHTMP</b><small>تسجيل الحضور بالمحاضرة</small></div></header>
+<main id="app"><div class="card"><div class="muted">جارٍ التحميل…</div></div></main>
+<div class="foot">برنامج الساعات المعتمدة · طب طنطا</div>
+<script>
+const SB_URL="https://ocncsotmcvxxetsduihh.supabase.co",SB_KEY="sb_publishable_X23qOf3a-SObnqnFQfcWCw_-nam0QtL";
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function rpc(fn,args){
+  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.message||'error');
+  return j;
+}
+const qs=new URLSearchParams(location.search);
+const SID=qs.get('s')||'', GUARD=qs.get('g')||'';
+const ERR={no_session:'المحاضرة غير موجودة. امسح رمز QR من شاشة الدكتور تاني.',
+ closed:'التسجيل في المحاضرة دي مش مفتوح دلوقتي.',
+ no_student:'رقم الجلوس مش موجود في كشف المحاضرة. راجع الرقم، ولو صح كلّم الدكتور.'};
+const fmt=t=>{try{return new Date(t).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+let INFO=null;
+
+async function boot(){
+  if(!SID){app.innerHTML='<div class="card"><div class="bad">الرابط ناقص. امسح رمز QR من شاشة الدكتور.</div></div>';return}
+  try{INFO=await rpc('lab_session_info',{p_session:SID});}catch(e){INFO=null}
+  if(!INFO||INFO.error){app.innerHTML='<div class="card"><div class="bad">'+(ERR[(INFO||{}).error]||'تعذّر تحميل المحاضرة.')+'</div></div>';return}
+  const open=!!INFO.open;
+  app.innerHTML=`<div class="card">
+    <h2>${esc(INFO.title||'')}</h2>
+    <div class="muted">${esc(INFO.course||'')}</div>
+    <div class="meta"><span class="pill">${esc(fmt(INFO.starts_at))}</span>${INFO.place?`<span class="pill">${esc(INFO.place)}</span>`:''}</div>
+  </div>
+  <div class="card">
+    <h3>اكتب رقم جلوسك</h3>
+    <p class="muted" style="margin:0 0 4px">رقم واحد بس لكل طالب، ومش هينفع تغيّره بعد ما تسجّل.</p>
+    <input id="seat" class="seat" inputmode="numeric" autocomplete="off" placeholder="—" ${open?'':'disabled'}>
+    <button id="go" ${open?'':'disabled'}>سجّل حضوري</button>
+    <div id="msg"></div>
+    ${open?'':'<div class="bad">التسجيل مقفول حاليًا لهذه المحاضرة.</div>'}
+  </div>`;
+  const seat=document.getElementById('seat'),go=document.getElementById('go'),msg=document.getElementById('msg');
+  if(!open)return;
+  seat.focus();
+  const submit=async()=>{
+    const v=(seat.value||'').trim();
+    msg.innerHTML='';
+    if(!v){msg.innerHTML='<div class="bad">اكتب رقم الجلوس الأول.</div>';return}
+    go.disabled=true;go.textContent='جارٍ التسجيل…';
+    try{
+      const r=await rpc('lab_claim',{p_session:SID,p_guard:GUARD,p_seat:v});
+      if(r&&r.ok){
+        app.innerHTML=`<div class="card"><div class="ok"><div style="font-size:2em">✓</div><div class="big">تم تسجيل حضورك</div>
+          <div style="margin-top:6px">${esc(r.name||'')}</div><div class="muted">رقم الجلوس ${esc(r.seat||v)}</div></div>
+          <p class="muted" style="margin-top:12px;font-size:.82em">سجّلنا حضورك في المحاضرة. لو الرقم مش رقمك، كلّم الدكتور فورًا.</p></div>`;
+      }else{
+        msg.innerHTML='<div class="bad">'+esc(ERR[(r||{}).error]||'تعذّر التسجيل.')+'</div>';
+        go.disabled=false;go.textContent='سجّل حضوري';
+      }
+    }catch(e){
+      msg.innerHTML='<div class="bad">مشكلة في الاتصال. جرّب تاني، أو اكتب رقمك على شاشة الكمبيوتر.</div>';
+      go.disabled=false;go.textContent='سجّل حضوري';
+    }
+  };
+  go.onclick=submit;
+  seat.onkeydown=e=>{if(e.key==='Enter')submit()};
+}
+boot();
+</script>
+</body>
+</html>
