@@ -359,11 +359,6 @@ function session(){
       <div style="height:6px;background:#e3ebe8;border-radius:6px;overflow:hidden;margin:7px auto 0;max-width:420px"><i id="rbar" style="display:block;height:100%;width:100%;background:var(--g)"></i></div>
       <p class="muted" style="font-size:.78em;margin:8px 0 0">بيفتح صفحة المحاضرة ويكتب رقم جلوسه بس. محتاج نت على الموبايل.</p>
     </div>
-    <div class="card" style="text-align:center">
-      <div class="muted" style="font-size:.85em">مفيش موبايل؟ اكتب الرقم ده على الكمبيوتر</div>
-      <div class="code" id="rcode" style="font-size:2em;letter-spacing:6px">${esc(codeFor(slotOf()))}</div>
-      <div class="muted" style="font-size:.75em">بديل للـ QR — بيتغير كل 30 ثانية</div>
-    </div>
 
     <div class="card">
       <h4>كمبيوتر تاني بدون نت؟</h4>
@@ -372,15 +367,14 @@ function session(){
       <div id="pkgm"></div>
     </div>
     <div class="card">
-      <h3>تسجيل طالب</h3>
-      <input id="seat" class="seat" inputmode="numeric" autocomplete="off" placeholder="رقم الجلوس">
-      <input id="rcd" class="seat" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="الكود اللي على الشاشة" style="letter-spacing:6px;direction:ltr;text-align:center;font-weight:800">
-      <button id="add">سجّل الحضور</button>
-      <div id="m"></div>
+      <h4 style="margin:0 0 4px">إضافة طالب يدويًا</h4>
+      <p class="muted" style="margin:0 0 6px;font-size:.82em">للطالب اللي مش قادر يسجّل من الموبايل. الإضافة بتتسجل باسم الدكتور وبتظهر في ملف الحضور.</p>
+      <div id="manwrap"><button class="sec" id="manb">فتح الإضافة اليدوية (كلمة السر)</button></div>
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center"><h4 style="margin:0" id="cnt">الحاضرون (${rows.length})</h4>${RUN.roster?`<span class="pill">كشف المحاضرة: ${RUN.roster.length}</span>`:''}</div>
       <div id="rlw"><button class="sec" id="shw">اعرض الحاضرين (كلمة السر)</button></div>
+      <p class="muted" style="font-size:.75em;margin:6px 0 0">تسجيلات الموبايل بتظهر هنا وقت الاستيراد في البوابة.</p>
       <button class="red" id="end" style="margin-top:10px">إنهاء الجلسة والتصدير</button>
     </div>`;
   const drawRows=()=>{
@@ -392,20 +386,24 @@ function session(){
   };
   drawRows();
   $('#shw').onclick=()=>askPw('الحاضرون',()=>{$('#rlw').innerHTML='<div class="lst" id="rl"></div>';drawRows()});
-  const seat=$('#seat');
-  seat.focus();
+  const openManual=()=>{
+    $('#manwrap').innerHTML='<input id="seat" class="seat" inputmode="numeric" autocomplete="off" placeholder="رقم الجلوس"><button id="add">أضف الطالب</button><div id="m"></div>';
+    const seat=$('#seat');
+    seat.focus();
+    seat.onkeydown=e=>{if(e.key==='Enter')add()};
+    $('#add').onclick=add;
+  };
   const add=()=>{
+    const seat=$('#seat');
     const v=(seat.value||'').trim();
     $('#m').innerHTML='';
     if(!v){$('#m').innerHTML='<div class="bad">اكتب رقم الجلوس.</div>';return}
-    const cEl=$('#rcd'), cd=(cEl&&cEl.value||'').replace(/\s/g,'');
-    if(!codeOk(cd)){$('#m').innerHTML='<div class="bad">الكود مش صح أو انتهى. خُد الكود اللي على الشاشة دلوقتي.</div>';if(cEl){cEl.value='';cEl.focus()}return}
     const k=v.toUpperCase();
     if(RUN.rows[k]){$('#m').innerHTML='<div class="warn">الرقم ده مسجّل بالفعل.</div>';seat.value='';seat.focus();return}
     const nm=findName(v);
     if(RUN.roster&&!nm){$('#m').innerHTML='<div class="warn">الرقم مش في كشف المحاضرة. اتأكد منه، ولو صح سجّله برضه — الاستيراد هيعلمه.</div>'}
-    RUN.rows[k]={at:new Date().toISOString(),name:nm,code:cd,slot:slotOf()};LS.set('run',RUN);
-    seat.value='';if(cEl)cEl.value='';seat.focus();drawRows();
+    RUN.rows[k]={at:new Date().toISOString(),name:nm,by:'doctor'};LS.set('run',RUN);
+    seat.value='';seat.focus();drawRows();
     if(nm)$('#m').innerHTML='<div class="ok">تم: '+esc(nm)+'</div>';
   };
   $('#cpkg').onclick=()=>{
@@ -413,19 +411,15 @@ function session(){
     try{navigator.clipboard.writeText(code);$('#pkgm').innerHTML='<div class="ok">تم نسخ كود الحزمة ('+code.length+' حرف). الصقه على الكمبيوتر التاني.</div>'}
     catch(e){$('#pkgm').innerHTML='<div class="warn">انسخه من هنا: <span style="direction:ltr;word-break:break-all;font-size:.75em">'+esc(code)+'</span></div>'}
   };
-  $('#add').onclick=add;
-  seat.onkeydown=e=>{if(e.key==='Enter')add()};
-  const rc0=$('#rcd');if(rc0)rc0.onkeydown=e=>{if(e.key==='Enter')add()};
+  $('#manb').onclick=()=>askPw('الإضافة اليدوية',openManual);
   let lastSlot=slotOf();
   TICK=setInterval(()=>{
-    const el=document.getElementById('rcode');
-    if(!el){clearInterval(TICK);TICK=null;return}
+    const qb=document.getElementById('qrbox');
+    if(!qb){clearInterval(TICK);TICK=null;return}
     const ns=slotOf();
     if(ns!==lastSlot){
       lastSlot=ns;
-      el.textContent=codeFor(ns);
-      const qb=document.getElementById('qrbox');
-      if(qb)qb.innerHTML=qrFor(ns);
+      qb.innerHTML=qrFor(ns);
     }
     const ms=Date.now()%SLOT_MS, left=Math.ceil((SLOT_MS-ms)/1000);
     const l=document.getElementById('rleft');if(l)l.textContent=left;
@@ -439,7 +433,7 @@ function session(){
 }
 
 function payload(){
-  const rows=Object.keys(RUN.rows).map(k=>({seat:k,present:true,at:RUN.rows[k].at,code:RUN.rows[k].code||'',slot:RUN.rows[k].slot}));
+  const rows=Object.keys(RUN.rows).map(k=>({seat:k,present:true,at:RUN.rows[k].at,by:RUN.rows[k].by||'doctor'}));
   return {format:'OCX1',v:1,mode:'live',session:RUN.session,guard:RUN.guard,title:RUN.title,course:RUN.course,starts_at:RUN.starts_at,device:RUN.device,exported_at:new Date().toISOString(),rows};
 }
 function b64url(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
