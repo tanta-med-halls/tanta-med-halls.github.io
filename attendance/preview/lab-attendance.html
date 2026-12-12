@@ -65,6 +65,114 @@ const LS={
   set(k,v){try{localStorage['lab_'+k]=JSON.stringify(v)}catch(e){}},
   del(k){try{delete localStorage['lab_'+k]}catch(e){}}
 };
+
+/* ---------- device password (hash only, works offline on file://) ---------- */
+const PW_ITERS=1500;
+function sha256hex(ascii){
+  function rotr(x,n){return (x>>>n)|(x<<(32-n))}
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const bytes=[];for(let i=0;i<ascii.length;i++){const c=ascii.charCodeAt(i);if(c<128)bytes.push(c);else if(c<2048){bytes.push(192|(c>>6),128|(c&63))}else{bytes.push(224|(c>>12),128|((c>>6)&63),128|(c&63))}}
+  const l=bytes.length*8;bytes.push(0x80);while(bytes.length%64!==56)bytes.push(0);
+  for(let i=7;i>=0;i--)bytes.push(Math.floor(l/Math.pow(2,8*i))&255);
+  const w=new Array(64);
+  for(let i=0;i<bytes.length;i+=64){
+    for(let t=0;t<16;t++)w[t]=(bytes[i+4*t]<<24)|(bytes[i+4*t+1]<<16)|(bytes[i+4*t+2]<<8)|bytes[i+4*t+3];
+    for(let t=16;t<64;t++){const s0=rotr(w[t-15],7)^rotr(w[t-15],18)^(w[t-15]>>>3);const s1=rotr(w[t-2],17)^rotr(w[t-2],19)^(w[t-2]>>>10);w[t]=(w[t-16]+s0+w[t-7]+s1)|0}
+    let a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(let t=0;t<64;t++){
+      const S1=rotr(e,6)^rotr(e,11)^rotr(e,25),ch=(e&f)^((~e)&g);
+      const t1=(h+S1+ch+K[t]+w[t])|0;
+      const S0=rotr(a,2)^rotr(a,13)^rotr(a,22),mj=(a&b)^(a&c)^(b&c);
+      const t2=(S0+mj)|0;
+      h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;
+    }
+    H=[(H[0]+a)|0,(H[1]+b)|0,(H[2]+c)|0,(H[3]+d)|0,(H[4]+e)|0,(H[5]+f)|0,(H[6]+g)|0,(H[7]+h)|0];
+  }
+  return H.map(x=>('00000000'+(x>>>0).toString(16)).slice(-8)).join('');
+}
+function pwHash(pw,salt){let h=sha256hex(salt+':'+pw);for(let i=1;i<PW_ITERS;i++)h=sha256hex(h);return h}
+function randHex(n){const a=new Uint8Array(n);if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);else for(let i=0;i<n;i++)a[i]=Math.floor(Math.random()*256);return Array.from(a).map(b=>('0'+b.toString(16)).slice(-2)).join('')}
+const hasPw=()=>!!LS.get('pw',null);
+function setPw(pw){const salt=randHex(16);LS.set('pw',{s:salt,h:pwHash(pw,salt),n:PW_ITERS,at:Date.now()})}
+function checkPw(pw){const r=LS.get('pw',null);if(!r)return false;return pwHash(pw,r.s)===r.h}
+const pwValid=pw=>/^(?=.*[A-Za-z])(?=.*[0-9]).{8,}$/.test(pw||'');
+const lockState=()=>LS.get('lock',{f:0,u:0});
+const setLock=l=>LS.set('lock',l);
+let UNLOCKED=false;
+
+/* ---------- password screens ---------- */
+function lock(msg){
+  const l=lockState();const wait=Math.max(0,Math.ceil((l.u-Date.now())/1000));
+  app.innerHTML=`<div class="card" style="max-width:440px;margin:24px auto">
+    <h2 style="margin:0 0 6px">الجهاز مقفول</h2>
+    <p class="muted" style="margin:0 0 8px">اكتب كلمة سر الجهاز عشان تفتح صفحة الحضور.</p>
+    <input id="lp" type="password" autocomplete="current-password" placeholder="كلمة السر" style="direction:ltr">
+    <div class="row"><button class="sec" id="lpe" style="flex:0 0 auto;width:auto;padding:10px 14px">إظهار</button><button id="lo">فتح</button></div>
+    <div id="lm">${msg?`<div class="bad">${esc(msg)}</div>`:''}${wait?`<div class="warn">مقفول مؤقتًا. جرّب بعد ${wait} ثانية.</div>`:''}</div>
+  </div>`;
+  const inp=$('#lp');inp.focus();
+  $('#lpe').onclick=()=>{inp.type=inp.type==='password'?'text':'password';$('#lpe').textContent=inp.type==='password'?'إظهار':'إخفاء'};
+  const go=()=>{
+    const l2=lockState();
+    if(l2.u>Date.now()){$('#lm').innerHTML='<div class="warn">مقفول مؤقتًا. جرّب بعد '+Math.ceil((l2.u-Date.now())/1000)+' ثانية.</div>';return}
+    if(!checkPw(inp.value)){
+      l2.f=(l2.f||0)+1;
+      if(l2.f>=5){l2.f=0;l2.u=Date.now()+60000;setLock(l2);lock('خمس محاولات غلط. القفل لمدة دقيقة.')}
+      else{setLock(l2);$('#lm').innerHTML='<div class="bad">كلمة السر غلط. باقي '+(5-l2.f)+' محاولات.</div>';inp.value='';inp.focus()}
+      return;
+    }
+    setLock({f:0,u:0});UNLOCKED=true;render();
+  };
+  $('#lo').onclick=go;
+  inp.onkeydown=e=>{if(e.key==='Enter')go()};
+}
+function askPw(title,cb){
+  if(!hasPw())return cb();
+  const box=document.createElement('div');
+  box.className='card';
+  box.innerHTML=`<h4 style="margin:0 0 6px">${esc(title)}</h4>
+    <p class="muted" style="margin:0 0 6px;font-size:.85em">اكتب كلمة سر الجهاز للتأكيد.</p>
+    <input id="ap" type="password" autocomplete="current-password" placeholder="كلمة السر" style="direction:ltr">
+    <div class="row"><button class="sec" id="ape" style="flex:0 0 auto;width:auto;padding:10px 14px">إظهار</button><button id="apok">تأكيد</button></div>
+    <div id="apm"></div>`;
+  app.prepend(box);
+  const inp=box.querySelector('#ap');inp.focus();
+  box.querySelector('#ape').onclick=()=>{inp.type=inp.type==='password'?'text':'password';box.querySelector('#ape').textContent=inp.type==='password'?'إظهار':'إخفاء'};
+  box.querySelector('#apok').onclick=()=>{
+    const l=lockState();
+    if(l.u>Date.now()){box.querySelector('#apm').innerHTML='<div class="warn">مقفول مؤقتًا. جرّب بعد '+Math.ceil((l.u-Date.now())/1000)+' ثانية.</div>';return}
+    if(!checkPw(inp.value)){
+      l.f=(l.f||0)+1;
+      if(l.f>=5){l.f=0;l.u=Date.now()+60000;setLock(l);box.querySelector('#apm').innerHTML='<div class="bad">خمس محاولات غلط. القفل لمدة دقيقة.</div>'}
+      else{setLock(l);box.querySelector('#apm').innerHTML='<div class="bad">كلمة السر غلط. باقي '+(5-l.f)+' محاولات.</div>'}
+      return;
+    }
+    setLock({f:0,u:0});box.remove();cb();
+  };
+  inp.onkeydown=e=>{if(e.key==='Enter')box.querySelector('#apok').click()};
+}
+function changePw(){
+  askPw('تغيير كلمة السر',()=>{
+    app.innerHTML=`<div class="card" style="max-width:440px;margin:20px auto">
+      <h3 style="margin:0 0 6px">كلمة سر جديدة</h3>
+      <p class="muted" style="margin:0 0 8px;font-size:.85em">٨ حروف على الأقل، وفيها حروف وأرقام.</p>
+      <input id="n1" type="password" autocomplete="new-password" placeholder="كلمة السر الجديدة" style="direction:ltr">
+      <input id="n2" type="password" autocomplete="new-password" placeholder="تأكيد كلمة السر" style="direction:ltr">
+      <div class="row"><button class="sec" id="npe" style="flex:0 0 auto;width:auto;padding:10px 14px">إظهار</button><button id="npok">حفظ</button><button class="sec" id="npbk">رجوع</button></div>
+      <div id="npm"></div></div>`;
+    const i1=$('#n1');
+    $('#npe').onclick=()=>{const t=i1.type==='password'?'text':'password';i1.type=t;$('#n2').type=t;$('#npe').textContent=t==='password'?'إظهار':'إخفاء'};
+    $('#npbk').onclick=()=>render();
+    $('#npok').onclick=()=>{
+      const a=i1.value||'',b=($('#n2').value||'');
+      if(!pwValid(a)){$('#npm').innerHTML='<div class="bad">كلمة السر ٨ حروف على الأقل، وفيها حروف وأرقام.</div>';return}
+      if(a!==b){$('#npm').innerHTML='<div class="bad">كلمتا السر مش متطابقتين.</div>';return}
+      setPw(a);UNLOCKED=true;render();
+    };
+  });
+}
+
 const fmt=t=>{if(!t)return '—';try{return new Date(t).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return t}};
 const fmtT=t=>{try{return new Date(t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
 async function rpc(fn,args){
@@ -80,6 +188,8 @@ let PICK=null,PKGMODE=false;
 
 /* ---------- screens ---------- */
 function render(){
+  if(!hasPw())return setup();
+  if(!UNLOCKED)return lock();
   if(RUN&&RUN.ended)return summary();
   if(RUN)return session();
   if(KEY&&CTX)return lectures();
@@ -96,15 +206,32 @@ function setup(msg){
     <div class="row"><button class="sec" id="pkg">${pkgMode?'رجوع للمفتاح':'عندي كود حزمة'}</button></div>
     <div id="m">${msg?`<div class="bad">${esc(msg)}</div>`:''}</div>
   </div>
+  ${!hasPw()?`<div class="card">
+    <h4 style="margin:0 0 6px">كلمة سر الجهاز</h4>
+    <p class="muted" style="margin:0 0 6px;font-size:.88em">الكلمة دي بتقفل صفحة الحضور على الكمبيوتر. ٨ حروف على الأقل، وفيها حروف وأرقام. بتتحفظ مشفّرة على الجهاز نفسه، مش بنصها.</p>
+    <input id="pw1" type="password" autocomplete="new-password" placeholder="كلمة السر" style="direction:ltr">
+    <input id="pw2" type="password" autocomplete="new-password" placeholder="تأكيد كلمة السر" style="direction:ltr">
+    <div class="row"><button class="sec" id="eye1" style="flex:0 0 auto;width:auto;padding:10px 14px">إظهار</button></div>
+    <div id="pwm"></div>
+  </div>`:''}
   <div class="card"><h4>النت مش متاح؟</h4>
     <p class="muted" style="margin:0">أول مرة بس محتاجة نت عشان تنزّل قائمة المحاضرات. لو الكمبيوتر مش متصل خالص، افتح الصفحة على موبايلك (اللي فيه نت)، اكتب المفتاح، اختار المحاضرة، واعمل «حزمة». خد الكود على الكمبيوتر من الفلاشة، والصقه هنا في «عندي كود حزمة».</p></div>`;
+  if($('#eye1')){$('#eye1').onclick=()=>{const t=$('#pw1').type==='password'?'text':'password';$('#pw1').type=t;$('#pw2').type=t;$('#eye1').textContent=t==='password'?'إظهار':'إخفاء'}}
   $('#pkg').onclick=()=>{PKGMODE=!pkgMode;render()};
   $('#go').onclick=async()=>{
     const v=$('#inp').value.trim();
+    let newPw='';
+    if(!hasPw()){
+      const p1=(($('#pw1')||{}).value||''),p2=(($('#pw2')||{}).value||'');
+      if(!pwValid(p1)){$('#pwm').innerHTML='<div class="bad">كلمة السر ٨ حروف على الأقل، وفيها حروف وأرقام.</div>';return}
+      if(p1!==p2){$('#pwm').innerHTML='<div class="bad">كلمتا السر مش متطابقتين.</div>';return}
+      newPw=p1;
+    }
     if(!v){$('#m').innerHTML='<div class="bad">اكتب المفتاح أو الكود الأول.</div>';return}
     if(pkgMode){
       const p=parseCode(v);
       if(p.error){$('#m').innerHTML='<div class="bad">'+esc(p.error)+'</div>';return}
+      if(newPw){setPw(newPw);UNLOCKED=true}
       startRun({session:p.session,guard:p.guard,title:p.title,course:p.course,starts_at:p.starts_at,device:p.device||'',mode:'package',roster:null,seed:p.rows||[]});
       return;
     }
@@ -113,6 +240,7 @@ function setup(msg){
     try{
       const c=await rpc('lab_device_context',{p_key:KEY});
       if(c.error){throw new Error(c.error==='bad_key'?'المفتاح غلط أو ملغي. راجع بوابة الإدارة.':'تعذّر التحقق من المفتاح')}
+      if(newPw){setPw(newPw);UNLOCKED=true}
       CTX=c;LS.set('key',KEY);LS.set('ctx',c);
       $('#go').disabled=false;render();
     }catch(e){
@@ -134,6 +262,7 @@ function lectures(msg){
       </div>
       <div class="muted" style="font-size:.78em;margin-top:6px">آخر تحديث للقائمة: ${fmt(CTX.synced_at)}</div>
       <div class="row" style="margin-top:8px"><button class="sec" id="sy">تحديث القائمة (محتاج نت)</button><button class="sec" id="ch">تغيير المفتاح</button></div>
+      <div class="row" style="margin-top:6px"><button class="sec" id="chpw">تغيير كلمة السر</button><button class="sec" id="lkn">اقفل الجهاز</button></div>
       <div id="m">${msg?`<div class="bad">${esc(msg)}</div>`:''}</div>
     </div>
     <div class="card">
@@ -163,11 +292,13 @@ function lectures(msg){
     document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
       const x=(CTX.lectures||[]).find(y=>y.id===b.dataset.go);if(!x)return;
       const roster=(CTX.rosters||{})[String(x.level||1)]||null;
-      startRun({session:x.id,guard:x.guard,title:x.title,course:x.course,starts_at:x.starts_at,device:CTX.device.label,mode:'device',roster});
+      askPw('ابدأ الجلسة',()=>startRun({session:x.id,guard:x.guard,title:x.title,course:x.course,starts_at:x.starts_at,device:CTX.device.label,mode:'device',roster}));
     });
   };
   $('#q').oninput=draw;draw();
   $('#ch').onclick=()=>{if(!confirm('تغيير المفتاح؟ الجلسة الحالية هتتمسح لو مش منتهية.'))return;KEY='';CTX=null;LS.del('key');LS.del('ctx');render()};
+  $('#chpw').onclick=()=>changePw();
+  $('#lkn').onclick=()=>{UNLOCKED=false;render()};
   $('#sy').onclick=async()=>{
     $('#sy').disabled=true;$('#sy').textContent='جارٍ التحديث…';
     try{
@@ -222,16 +353,18 @@ function session(){
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center"><h4 style="margin:0" id="cnt">الحاضرون (${rows.length})</h4>${RUN.roster?`<span class="pill">كشف المحاضرة: ${RUN.roster.length}</span>`:''}</div>
-      <div class="lst" id="rl"></div>
+      <div id="rlw"><button class="sec" id="shw">اعرض الحاضرين (كلمة السر)</button></div>
       <button class="red" id="end" style="margin-top:10px">إنهاء الجلسة والتصدير</button>
     </div>`;
   const drawRows=()=>{
     const ks=Object.keys(RUN.rows).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+    const c0=document.getElementById('cnt');if(c0)c0.textContent='الحاضرون ('+ks.length+')';
+    if(!document.getElementById('rl'))return;
     $('#rl').innerHTML=ks.length?`<table>${ks.map(k=>`<tr><td style="direction:ltr;width:70px"><b>${esc(k)}</b></td><td>${esc(RUN.rows[k].name||'')}</td><td class="muted" style="width:60px">${fmtT(RUN.rows[k].at)}</td><td style="width:44px"><button class="sec" data-del="${esc(k)}" style="width:auto;padding:4px 8px;font-size:.75em">حذف</button></td></tr>`).join('')}</table>`:'<p class="muted">محدش سجّل لسه.</p>';
-    const c=document.getElementById('cnt');if(c)c.textContent='الحاضرون ('+ks.length+')';
     document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{delete RUN.rows[b.dataset.del];LS.set('run',RUN);drawRows()});
   };
   drawRows();
+  $('#shw').onclick=()=>askPw('الحاضرون',()=>{$('#rlw').innerHTML='<div class="lst" id="rl"></div>';drawRows()});
   const seat=$('#seat');
   seat.focus();
   const add=()=>{
