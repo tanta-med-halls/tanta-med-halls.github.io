@@ -43,7 +43,10 @@ async function rpc(fn,args){
   return j;
 }
 const qs=new URLSearchParams(location.search);
-const SID=qs.get('s')||'', GUARD=qs.get('g')||'';
+const SID=qs.get('s')||'', GUARD=qs.get('g')||'', TSLOT=qs.get('t')||'';
+const SLOT_MS=30000;
+const slotNow=()=>Math.floor(Date.now()/SLOT_MS);
+function slotFresh(){ if(!TSLOT)return true; const t=parseInt(TSLOT,10); if(!isFinite(t))return false; const n=slotNow(); return t===n||t===n-1 }
 const ERR={no_session:'المحاضرة غير موجودة. امسح رمز QR من شاشة الدكتور تاني.',
  closed:'التسجيل في المحاضرة دي مش مفتوح دلوقتي.',
  no_student:'رقم الجلوس مش موجود في كشف المحاضرة. راجع الرقم، ولو صح كلّم الدكتور.'};
@@ -52,6 +55,10 @@ let INFO=null;
 
 async function boot(){
   if(!SID){app.innerHTML='<div class="card"><div class="bad">الرابط ناقص. امسح رمز QR من شاشة الدكتور.</div></div>';return}
+  if(!slotFresh()){
+    app.innerHTML='<div class="card"><div class="bad"><b>الكود ده قديم.</b><br>رمز الـ QR بيتغير كل 30 ثانية. امسح الرمز اللي على شاشة الدكتور دلوقتي.</div></div>';
+    return;
+  }
   try{INFO=await rpc('lab_session_info',{p_session:SID});}catch(e){INFO=null}
   if(!INFO||INFO.error){app.innerHTML='<div class="card"><div class="bad">'+(ERR[(INFO||{}).error]||'تعذّر تحميل المحاضرة.')+'</div></div>';return}
   const open=!!INFO.open;
@@ -75,6 +82,7 @@ async function boot(){
     const v=(seat.value||'').trim();
     msg.innerHTML='';
     if(!v){msg.innerHTML='<div class="bad">اكتب رقم الجلوس الأول.</div>';return}
+    if(!slotFresh()){msg.innerHTML='<div class="bad">الكود انتهى وأنت بتكتب. امسح رمز الـ QR اللي على شاشة الدكتور تاني.</div>';return}
     go.disabled=true;go.textContent='جارٍ التسجيل…';
     try{
       const r=await rpc('lab_claim',{p_session:SID,p_guard:GUARD,p_seat:v});
