@@ -203,7 +203,9 @@ async function rpc(fn,args){
   if(!r.ok)throw new Error(j.message||'error');
   return j;
 }
-const SESSION_PAGE=()=>location.origin.startsWith('http')?location.origin+location.pathname.replace(/lab-attendance\.html$/,'session.html'):'';
+/* students' page: pinned so the QR works when this file is opened locally on the lab PC */
+const STUDENT_PAGE='https://tanta-med-halls.github.io/attendance/preview/session.html';
+const SESSION_PAGE=()=>STUDENT_PAGE;
 
 let KEY=LS.get('key',''), CTX=LS.get('ctx',null), RUN=LS.get('run',null), TICK=null;
 let PICK=null,PKGMODE=false;
