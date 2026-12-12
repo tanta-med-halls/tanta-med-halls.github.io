@@ -107,6 +107,14 @@ function codeAt(guard,slot){
   return String(parseInt(h.slice(0,8),16)%1000000).padStart(6,'0');
 }
 function codeFor(slot){return codeAt(RUN&&RUN.guard,slot)}
+function qrFor(slot){
+  const url=SESSION_PAGE();
+  if(!url||!RUN||!RUN.guard)return '';
+  const q=qrcode(0,'M');
+  q.addData(url+'?s='+encodeURIComponent(RUN.session)+'&g='+encodeURIComponent(RUN.guard)+'&t='+slot);
+  q.make();
+  return q.createSvgTag(8,2);
+}
 function codeOk(input){
   const s=String(input||'').replace(/\s/g,'');
   if(!/^\d{6}$/.test(s))return false;
@@ -336,8 +344,6 @@ function findName(seat){
   return r?r.n:'';
 }
 function session(){
-  const url=SESSION_PAGE();
-  const qr=url&&RUN.guard?(()=>{const q=qrcode(0,'M');q.addData(url+'?s='+encodeURIComponent(RUN.session)+'&g='+encodeURIComponent(RUN.guard));q.make();return q.createSvgTag(5,2)})():'';
   const rows=Object.keys(RUN.rows).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
   app.innerHTML=`<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -347,13 +353,18 @@ function session(){
       <div class="muted" style="font-size:.78em;margin-top:4px">بدأت ${fmtT(RUN.started_at)} · ${esc(RUN.device||'')}</div>
     </div>
     <div class="card" style="text-align:center">
-      <div class="muted">كود المحاضرة اللي على الشاشة (بيتغير كل 30 ثانية)</div>
-      <div class="code" id="rcode">${esc(codeFor(slotOf()))}</div>
-      <div class="muted" style="font-size:.82em">بيتغير بعد <b id="rleft">30</b> ثانية · الطالب يكتب رقم جلوسه والكود ده هنا على الكمبيوتر</div>
+      <h4 style="margin:0 0 6px">امسح الكود من موبايلك</h4>
+      <div id="qrbox" style="display:inline-block;line-height:0">${qrFor(slotOf())}</div>
+      <div class="muted" style="font-size:.85em;margin-top:8px">الكود بيتغير بعد <b id="rleft">30</b> ثانية — صورة قديمة للكود مش هتشتغل</div>
       <div style="height:6px;background:#e3ebe8;border-radius:6px;overflow:hidden;margin:7px auto 0;max-width:420px"><i id="rbar" style="display:block;height:100%;width:100%;background:var(--g)"></i></div>
+      <p class="muted" style="font-size:.78em;margin:8px 0 0">بيفتح صفحة المحاضرة ويكتب رقم جلوسه بس. محتاج نت على الموبايل.</p>
     </div>
-    ${qr?`<div class="card" style="text-align:center"><h4>أو يمسح الكود من موبايله</h4><div id="qr">${qr}</div>
-      <p class="muted" style="font-size:.8em;margin:6px 0 0">يفتح صفحة المحاضرة ويكتب رقم جلوسه بس. محتاج نت على الموبايل.</p></div>`:''}
+    <div class="card" style="text-align:center">
+      <div class="muted" style="font-size:.85em">مفيش موبايل؟ اكتب الرقم ده على الكمبيوتر</div>
+      <div class="code" id="rcode" style="font-size:2em;letter-spacing:6px">${esc(codeFor(slotOf()))}</div>
+      <div class="muted" style="font-size:.75em">بديل للـ QR — بيتغير كل 30 ثانية</div>
+    </div>
+
     <div class="card">
       <h4>كمبيوتر تاني بدون نت؟</h4>
       <p class="muted" style="margin:0 0 6px;font-size:.85em">انسخ كود الحزمة ده والصقه في «عندي كود حزمة» على الكمبيوتر التاني، وهيكمّل بنفس المحاضرة.</p>
@@ -405,10 +416,17 @@ function session(){
   $('#add').onclick=add;
   seat.onkeydown=e=>{if(e.key==='Enter')add()};
   const rc0=$('#rcd');if(rc0)rc0.onkeydown=e=>{if(e.key==='Enter')add()};
+  let lastSlot=slotOf();
   TICK=setInterval(()=>{
     const el=document.getElementById('rcode');
     if(!el){clearInterval(TICK);TICK=null;return}
-    el.textContent=codeFor(slotOf());
+    const ns=slotOf();
+    if(ns!==lastSlot){
+      lastSlot=ns;
+      el.textContent=codeFor(ns);
+      const qb=document.getElementById('qrbox');
+      if(qb)qb.innerHTML=qrFor(ns);
+    }
     const ms=Date.now()%SLOT_MS, left=Math.ceil((SLOT_MS-ms)/1000);
     const l=document.getElementById('rleft');if(l)l.textContent=left;
     const b=document.getElementById('rbar');if(b)b.style.width=Math.round((1-ms/SLOT_MS)*100)+'%';
