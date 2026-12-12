@@ -99,6 +99,20 @@ function checkPw(pw){const r=LS.get('pw',null);if(!r)return false;return pwHash(
 const pwValid=pw=>/^(?=.*[A-Za-z])(?=.*[0-9]).{8,}$/.test(pw||'');
 const lockState=()=>LS.get('lock',{f:0,u:0});
 const setLock=l=>LS.set('lock',l);
+/* ---------- rotating 6-digit lecture code (30-second slots) ---------- */
+const SLOT_MS=30000;
+const slotOf=t=>Math.floor((t||Date.now())/SLOT_MS);
+function codeAt(guard,slot){
+  const h=sha256hex(String(guard||'')+'|'+slot);
+  return String(parseInt(h.slice(0,8),16)%1000000).padStart(6,'0');
+}
+function codeFor(slot){return codeAt(RUN&&RUN.guard,slot)}
+function codeOk(input){
+  const s=String(input||'').replace(/\s/g,'');
+  if(!/^\d{6}$/.test(s))return false;
+  const n=slotOf();
+  return s===codeFor(n)||s===codeFor(n-1);
+}
 let UNLOCKED=false;
 
 /* ---------- password screens ---------- */
@@ -183,11 +197,12 @@ async function rpc(fn,args){
 }
 const SESSION_PAGE=()=>location.origin.startsWith('http')?location.origin+location.pathname.replace(/lab-attendance\.html$/,'session.html'):'';
 
-let KEY=LS.get('key',''), CTX=LS.get('ctx',null), RUN=LS.get('run',null);
+let KEY=LS.get('key',''), CTX=LS.get('ctx',null), RUN=LS.get('run',null), TICK=null;
 let PICK=null,PKGMODE=false;
 
 /* ---------- screens ---------- */
 function render(){
+  if(TICK){clearInterval(TICK);TICK=null}
   if(!hasPw())return setup();
   if(!UNLOCKED)return lock();
   if(RUN&&RUN.ended)return summary();
@@ -310,8 +325,7 @@ function lectures(msg){
 }
 
 function startRun(o){
-  const code=String(Math.floor(1000+Math.random()*9000));
-  RUN={session:o.session,guard:o.guard,title:o.title,course:o.course,starts_at:o.starts_at,device:o.device||'',mode:o.mode,roster:o.roster||null,code,started_at:new Date().toISOString(),rows:{},ended:false};
+  RUN={session:o.session,guard:o.guard,title:o.title,course:o.course,starts_at:o.starts_at,device:o.device||'',mode:o.mode,roster:o.roster||null,started_at:new Date().toISOString(),rows:{},ended:false};
   (o.seed||[]).forEach(r=>{if(r&&r.seat)RUN.rows[String(r.seat)]={at:r.at||new Date().toISOString(),name:r.name||''}});
   LS.set('run',RUN);render();
 }
@@ -333,9 +347,10 @@ function session(){
       <div class="muted" style="font-size:.78em;margin-top:4px">بدأت ${fmtT(RUN.started_at)} · ${esc(RUN.device||'')}</div>
     </div>
     <div class="card" style="text-align:center">
-      <div class="muted">كود المحاضرة اللي على الشاشة</div>
-      <div class="code">${esc(RUN.code)}</div>
-      <div class="muted" style="font-size:.8em">الطالب يكتب رقم جلوسه والكود ده هنا على الكمبيوتر</div>
+      <div class="muted">كود المحاضرة اللي على الشاشة (بيتغير كل 30 ثانية)</div>
+      <div class="code" id="rcode">${esc(codeFor(slotOf()))}</div>
+      <div class="muted" style="font-size:.82em">بيتغير بعد <b id="rleft">30</b> ثانية · الطالب يكتب رقم جلوسه والكود ده هنا على الكمبيوتر</div>
+      <div style="height:6px;background:#e3ebe8;border-radius:6px;overflow:hidden;margin:7px auto 0;max-width:420px"><i id="rbar" style="display:block;height:100%;width:100%;background:var(--g)"></i></div>
     </div>
     ${qr?`<div class="card" style="text-align:center"><h4>أو يمسح الكود من موبايله</h4><div id="qr">${qr}</div>
       <p class="muted" style="font-size:.8em;margin:6px 0 0">يفتح صفحة المحاضرة ويكتب رقم جلوسه بس. محتاج نت على الموبايل.</p></div>`:''}
@@ -348,6 +363,7 @@ function session(){
     <div class="card">
       <h3>تسجيل طالب</h3>
       <input id="seat" class="seat" inputmode="numeric" autocomplete="off" placeholder="رقم الجلوس">
+      <input id="rcd" class="seat" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="الكود اللي على الشاشة" style="letter-spacing:6px;direction:ltr;text-align:center;font-weight:800">
       <button id="add">سجّل الحضور</button>
       <div id="m"></div>
     </div>
@@ -371,12 +387,14 @@ function session(){
     const v=(seat.value||'').trim();
     $('#m').innerHTML='';
     if(!v){$('#m').innerHTML='<div class="bad">اكتب رقم الجلوس.</div>';return}
+    const cEl=$('#rcd'), cd=(cEl&&cEl.value||'').replace(/\s/g,'');
+    if(!codeOk(cd)){$('#m').innerHTML='<div class="bad">الكود مش صح أو انتهى. خُد الكود اللي على الشاشة دلوقتي.</div>';if(cEl){cEl.value='';cEl.focus()}return}
     const k=v.toUpperCase();
     if(RUN.rows[k]){$('#m').innerHTML='<div class="warn">الرقم ده مسجّل بالفعل.</div>';seat.value='';seat.focus();return}
     const nm=findName(v);
     if(RUN.roster&&!nm){$('#m').innerHTML='<div class="warn">الرقم مش في كشف المحاضرة. اتأكد منه، ولو صح سجّله برضه — الاستيراد هيعلمه.</div>'}
-    RUN.rows[k]={at:new Date().toISOString(),name:nm};LS.set('run',RUN);
-    seat.value='';seat.focus();drawRows();
+    RUN.rows[k]={at:new Date().toISOString(),name:nm,code:cd,slot:slotOf()};LS.set('run',RUN);
+    seat.value='';if(cEl)cEl.value='';seat.focus();drawRows();
     if(nm)$('#m').innerHTML='<div class="ok">تم: '+esc(nm)+'</div>';
   };
   $('#cpkg').onclick=()=>{
@@ -386,6 +404,15 @@ function session(){
   };
   $('#add').onclick=add;
   seat.onkeydown=e=>{if(e.key==='Enter')add()};
+  const rc0=$('#rcd');if(rc0)rc0.onkeydown=e=>{if(e.key==='Enter')add()};
+  TICK=setInterval(()=>{
+    const el=document.getElementById('rcode');
+    if(!el){clearInterval(TICK);TICK=null;return}
+    el.textContent=codeFor(slotOf());
+    const ms=Date.now()%SLOT_MS, left=Math.ceil((SLOT_MS-ms)/1000);
+    const l=document.getElementById('rleft');if(l)l.textContent=left;
+    const b=document.getElementById('rbar');if(b)b.style.width=Math.round((1-ms/SLOT_MS)*100)+'%';
+  },1000);
   $('#end').onclick=()=>{
     $('#end').outerHTML='<div class="warn" style="text-align:center"><b>إنهاء الجلسة وتسجيل الأرقام دي؟</b><div class="row" style="margin-top:8px"><button class="red" id="endyes">أيوه، أنهِ</button><button class="sec" id="endno">رجوع</button></div></div>';
     $('#endyes').onclick=()=>{RUN.ended=true;LS.set('run',RUN);render()};
@@ -394,7 +421,7 @@ function session(){
 }
 
 function payload(){
-  const rows=Object.keys(RUN.rows).map(k=>({seat:k,present:true,at:RUN.rows[k].at}));
+  const rows=Object.keys(RUN.rows).map(k=>({seat:k,present:true,at:RUN.rows[k].at,code:RUN.rows[k].code||'',slot:RUN.rows[k].slot}));
   return {format:'OCX1',v:1,mode:'live',session:RUN.session,guard:RUN.guard,title:RUN.title,course:RUN.course,starts_at:RUN.starts_at,device:RUN.device,exported_at:new Date().toISOString(),rows};
 }
 function b64url(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
